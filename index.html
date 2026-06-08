@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elliott Wave Commodity Analysis Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <header>
+        <div class="logo-section">
+            <h1>ELLIOTT WAVE ANALYZER</h1>
+            <p>Multi-Timeframe Commodity Price Trend & Wave Pattern Analysis</p>
+        </div>
+        <div class="control-bar">
+            <div class="select-wrapper">
+                <span class="select-label">Commodity</span>
+                <select id="commoditySelect">
+                    <option value="gold" selected>Gold (GC)</option>
+                    <option value="silver">Silver (SI)</option>
+                    <option value="crude">Crude Oil (CL)</option>
+                    <option value="soybeans">Soybeans (ZS)</option>
+                    <option value="wheat">Wheat (ZW)</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- 2x2 Grid Chart Section -->
+        <div class="chart-panel">
+            <div class="grid-container">
+                <!-- 15 Minute Chart -->
+                <div class="card chart-card" id="card-15m" data-tf="15m">
+                    <div class="chart-header">
+                        <h2>15 Minutes Chart</h2>
+                        <span class="active-indicator">Editing</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-15m"></canvas>
+                    </div>
+                </div>
+
+                <!-- 1 Hour Chart -->
+                <div class="card chart-card" id="card-1h" data-tf="1h">
+                    <div class="chart-header">
+                        <h2>1 Hour Chart</h2>
+                        <span class="active-indicator">Editing</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-1h"></canvas>
+                    </div>
+                </div>
+
+                <!-- Daily Chart -->
+                <div class="card chart-card active-chart" id="card-1d" data-tf="1d">
+                    <div class="chart-header">
+                        <h2>Daily Chart</h2>
+                        <span class="active-indicator">Editing</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-1d"></canvas>
+                    </div>
+                </div>
+
+                <!-- Weekly Chart -->
+                <div class="card chart-card" id="card-1w" data-tf="1w">
+                    <div class="chart-header">
+                        <h2>Weekly Chart</h2>
+                        <span class="active-indicator">Editing</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-1w"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Drawing & Analysis Controls -->
+            <div class="card">
+                <h2>Interactive Wave Labeling Tool <span class="help-icon" title="Select a wave label below, then click on any of the 4 charts to place it at the nearest HLC bar. Click a chart first to select it for editing.">?</span></h2>
+                
+                <div class="active-chart-banner">
+                    Currently editing: <strong id="activeTfText">Daily Chart</strong>
+                </div>
+
+                <div class="toolbar-title">Step 1: Select Wave Label to Place</div>
+                <div class="toolbar-buttons" id="waveSelector">
+                    <button class="tool-btn" data-wave="Start"><span class="btn-icon">●</span> Start (0)</button>
+                    <button class="tool-btn" data-wave="1"><span class="btn-icon">①</span> Wave 1</button>
+                    <button class="tool-btn" data-wave="2"><span class="btn-icon">②</span> Wave 2</button>
+                    <button class="tool-btn" data-wave="3"><span class="btn-icon">③</span> Wave 3</button>
+                    <button class="tool-btn" data-wave="4"><span class="btn-icon">④</span> Wave 4</button>
+                    <button class="tool-btn" data-wave="5"><span class="btn-icon">⑤</span> Wave 5</button>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-primary" id="btnValidate">Validate Placed Waves</button>
+                    <button class="btn btn-outline" id="btnAutoDetect">Auto-Detect Waves (All Charts)</button>
+                    <button class="btn btn-danger" id="btnClear">Clear Labels (All Charts)</button>
+                </div>
+            </div>
+
+            <div class="instructions-banner" id="instructionText">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Select a wave label above (e.g. <strong>Start</strong> or <strong>Wave 1</strong>), click a chart to focus, then click any bar to place it.</span>
+            </div>
+        </div>
+
+        <!-- Sidebar Section -->
+        <div class="sidebar-panel">
+            <!-- Rule Validation Card -->
+            <div class="card" id="validationCard">
+                <div class="validation-header">
+                    <h2>Rule Validation</h2>
+                    <span class="status-badge status-incomplete" id="validationStatus">Incomplete</span>
+                </div>
+                <div class="validation-message" id="validationMsg">
+                    No waves placed yet. Place waves Start, 1, 2, 3, 4, 5 on the active chart manually to check them.
+                </div>
+                <div class="rule-checklist" id="ruleChecklist">
+                    <!-- Rules dynamically inserted here -->
+                </div>
+            </div>
+
+            <!-- Fibonacci Retracement Levels -->
+            <div class="card">
+                <h2>Fibonacci Targets <span class="help-icon" title="Typical Fibonacci levels calculated based on Wave 1 height for the active chart.">?</span></h2>
+                <div class="fib-list" id="fibList">
+                    <div class="fib-item">
+                        <span class="fib-percentage">100.0% (Wave 1 Peak)</span>
+                        <span class="fib-value" id="fib100">-</span>
+                    </div>
+                    <div class="fib-item">
+                        <span class="fib-percentage">61.8% (Golden Retracement)</span>
+                        <span class="fib-value" id="fib61">-</span>
+                    </div>
+                    <div class="fib-item">
+                        <span class="fib-percentage">50.0% (Median Retracement)</span>
+                        <span class="fib-value" id="fib50">-</span>
+                    </div>
+                    <div class="fib-item">
+                        <span class="fib-percentage">38.2% (Shallow Retracement)</span>
+                        <span class="fib-value" id="fib38">-</span>
+                    </div>
+                    <div class="fib-item">
+                        <span class="fib-percentage">0.0% (Wave 1 Start)</span>
+                        <span class="fib-value" id="fib0">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cheat Sheet Quick Reference -->
+            <div class="card">
+                <h2>Elliott Wave Cheat Sheet</h2>
+                <div class="cheat-list">
+                    <div class="cheat-item">
+                        <strong>Rule 1: Wave 2 Retracement</strong>
+                        <span>Wave 2 can never retrace more than 100% of Wave 1. Typically retraces 50% or 61.8%.</span>
+                    </div>
+                    <div class="cheat-item">
+                        <strong>Rule 2: Wave 4 Overlap</strong>
+                        <span>Wave 4 must never enter the price territory of Wave 1. The market must not overlap.</span>
+                    </div>
+                    <div class="cheat-item">
+                        <strong>Rule 3: Wave 3 Length</strong>
+                        <span>Wave 3 is never the shortest wave among the impulse waves (1, 3, 5). It is often the extended wave.</span>
+                    </div>
+                    <div class="cheat-item">
+                        <strong>Guideline of Alternation</strong>
+                        <span>If Wave 2 is a sharp correction (zigzag), Wave 4 will typically be a sideways correction (flat/triangle).</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>Elliott Wave Commodity Analyzer © 2026. Multi-Timeframe High-Low-Close price analysis.</p>
+    </footer>
+
+    <!-- App Module -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>

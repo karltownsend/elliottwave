@@ -293,28 +293,346 @@ header {
 .main-wrapper {
     display: flex;
     flex: 1;
-    padding: 1.5rem;
-    gap: 1.5rem;
-    max-width: 1800px;
+    padding: 1.25rem;
+    gap: 1.25rem;
+    max-width: 2200px;
     margin: 0 auto;
     width: 100%;
+    align-items: flex-start;
 }
 
 .charts-panel {
-    flex: 3;
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1.25rem;
     transition: all var(--transition-speed) ease-in-out;
 }
 
 .sidebar {
-    flex: 1.1;
+    width: 340px;
+    flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
-    max-width: 460px;
-    min-width: 340px;
+    gap: 1.25rem;
+}
+
+/* Header Watchlist Toggle Button */
+.watchlist-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: var(--accent-blue);
+    padding: 0.48rem 0.85rem;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.watchlist-toggle-btn:hover,
+.watchlist-toggle-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+}
+
+/* Clickable Ticker Items */
+.ticker-item {
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-sm);
+    transition: background 0.18s;
+    white-space: nowrap;
+}
+
+.ticker-item:hover {
+    background: rgba(56, 189, 248, 0.1);
+}
+
+.ticker-item.active-ticker {
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+/* ==========================================================================
+   CATEGORIZED COMMODITIES WATCHLIST PICKER (Left Panel)
+   ========================================================================== */
+.watchlist-panel {
+    width: 395px;
+    flex-shrink: 0;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 140px);
+    position: sticky;
+    top: 1rem;
+    background: #0b1120;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+}
+
+.watchlist-panel.collapsed {
+    display: none;
+}
+
+.watchlist-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.55rem 0.75rem;
+    background: #0f172a;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.watchlist-tab {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.watchlist-tab-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: 0.02em;
+}
+
+.watchlist-topbar-actions {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.watchlist-col-headers {
+    display: grid;
+    grid-template-columns: 44px minmax(88px, 1fr) 62px 54px 56px 60px;
+    gap: 4px;
+    padding: 0.45rem 0.6rem;
+    background: #131c31;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.wl-col-num,
+.wl-col-chg,
+.wl-col-time {
+    text-align: right;
+}
+
+.watchlist-body {
+    flex: 1;
+    overflow-y: auto;
+    background: #090e1a;
+}
+
+/* Category Group Header (matches navy header + yellow dot from screenshot) */
+.wl-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.42rem 0.6rem;
+    background: linear-gradient(90deg, #0d1b35 0%, #0a1529 100%);
+    border-top: 1px solid rgba(56, 189, 248, 0.14);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+
+.wl-group-header:hover {
+    background: linear-gradient(90deg, #132648 0%, #0f1d38 100%);
+}
+
+.wl-group-left {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.wl-chevron {
+    font-size: 0.62rem;
+    color: #94a3b8;
+    width: 10px;
+    text-align: center;
+    transition: transform 0.18s;
+}
+
+.wl-group.is-collapsed .wl-chevron {
+    transform: rotate(-90deg);
+}
+
+.wl-group-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #facc15;
+    box-shadow: 0 0 6px rgba(250, 204, 21, 0.55);
+    flex-shrink: 0;
+}
+
+.wl-group-name {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.01em;
+}
+
+.wl-group-count {
+    font-size: 0.65rem;
+    font-family: var(--font-mono);
+    color: #64748b;
+}
+
+.wl-group-rows {
+    display: block;
+}
+
+.wl-group.is-collapsed .wl-group-rows {
+    display: none;
+}
+
+/* Individual Commodity Row */
+.wl-row {
+    display: grid;
+    grid-template-columns: 44px minmax(88px, 1fr) 62px 54px 56px 60px;
+    gap: 4px;
+    align-items: center;
+    padding: 0.38rem 0.6rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.035);
+    font-size: 0.74rem;
+    cursor: pointer;
+    transition: background 0.14s;
+}
+
+.wl-row:nth-child(even) {
+    background: rgba(255, 255, 255, 0.015);
+}
+
+.wl-row:hover {
+    background: rgba(56, 189, 248, 0.1);
+}
+
+.wl-row.active-row {
+    background: rgba(56, 189, 248, 0.18);
+    box-shadow: inset 3px 0 0 var(--accent-blue);
+}
+
+.wl-sym {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: #e2e8f0;
+    font-size: 0.73rem;
+}
+
+.wl-row.active-row .wl-sym {
+    color: var(--accent-blue);
+}
+
+.wl-desc {
+    color: #cbd5e1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+}
+
+.wl-last,
+.wl-high {
+    font-family: var(--font-mono);
+    text-align: right;
+    color: #f1f5f9;
+    font-size: 0.72rem;
+}
+
+.wl-time {
+    font-family: var(--font-mono);
+    text-align: right;
+    color: #64748b;
+    font-size: 0.66rem;
+}
+
+.wl-chg {
+    font-family: var(--font-mono);
+    text-align: right;
+    font-size: 0.71rem;
+    font-weight: 600;
+    padding: 0.12rem 0.3rem;
+    border-radius: 3px;
+}
+
+.wl-chg.pos {
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+}
+
+.wl-chg.neg {
+    background: rgba(244, 63, 94, 0.22);
+    color: #fda4af;
+}
+
+.wl-chg.flat {
+    background: rgba(148, 163, 184, 0.1);
+    color: #94a3b8;
+}
+
+/* Bottom Search / Filter Input */
+.watchlist-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.65rem;
+    background: #0f172a;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-muted);
+}
+
+.watchlist-search-bar input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+}
+
+.watchlist-search-bar input::placeholder {
+    color: #64748b;
+}
+
+.wl-clear-search {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    font-size: 1rem;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0 0.2rem;
+    display: none;
+}
+
+.wl-clear-search.visible {
+    display: inline-block;
+}
+
+.wl-clear-search:hover {
+    color: var(--text-primary);
+}
+
+.wl-empty {
+    padding: 1.5rem 1rem;
+    text-align: center;
+    color: var(--text-dim);
+    font-size: 0.8rem;
 }
 
 /* Multi-Timeframe Chart Layout Grid */
@@ -944,38 +1262,69 @@ footer a:hover {
 }
 
 /* Media Queries & Responsiveness */
-@media (max-width: 1400px) {
+@media (max-width: 1550px) {
+    .watchlist-panel {
+        width: 350px;
+    }
+
+    .watchlist-col-headers,
+    .wl-row {
+        grid-template-columns: 40px minmax(80px, 1fr) 58px 54px 56px;
+    }
+
+    .wl-col-time,
+    .wl-time {
+        display: none;
+    }
+
+    .sidebar {
+        width: 310px;
+    }
+}
+
+@media (max-width: 1320px) {
     .main-wrapper {
         gap: 1rem;
         padding: 1rem;
     }
-    
-    .sidebar {
-        max-width: 380px;
-        min-width: 300px;
-    }
-}
 
-@media (max-width: 1200px) {
     .charts-grid {
         grid-template-columns: 1fr;
     }
-    
+
     .chart-card {
-        min-height: 450px;
+        min-height: 400px;
     }
 }
 
-@media (max-width: 968px) {
+@media (max-width: 1024px) {
     .main-wrapper {
         flex-direction: column;
+        align-items: stretch;
     }
-    
+
+    .watchlist-panel {
+        width: 100%;
+        position: static;
+        max-height: 360px;
+    }
+
+    .watchlist-col-headers,
+    .wl-row {
+        grid-template-columns: 48px minmax(100px, 1fr) 68px 60px 62px 66px;
+    }
+
+    .wl-col-time,
+    .wl-time {
+        display: block;
+    }
+
     .sidebar {
+        width: 100%;
         max-width: 100%;
         min-width: 100%;
     }
-    
+
     header {
         flex-direction: column;
         height: auto;
@@ -983,9 +1332,10 @@ footer a:hover {
         gap: 1rem;
         align-items: stretch;
     }
-    
+
     .header-controls {
         justify-content: space-between;
+        flex-wrap: wrap;
     }
 }
 

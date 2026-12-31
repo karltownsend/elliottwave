@@ -14,32 +14,7 @@
             <div class="ticker-title">Futures Data</div>
             <div class="ticker-track">
                 <ul class="ticker-list" id="liveTicker">
-                    <!-- Dynamic ticker items will be injected here -->
-                    <li class="ticker-item">
-                        <span class="ticker-symbol">GOLD (GC)</span>
-                        <span class="ticker-price" id="ticker-gold-price">-</span>
-                        <span class="ticker-change" id="ticker-gold-change">-</span>
-                    </li>
-                    <li class="ticker-item">
-                        <span class="ticker-symbol">SILVER (SI)</span>
-                        <span class="ticker-price" id="ticker-silver-price">-</span>
-                        <span class="ticker-change" id="ticker-silver-change">-</span>
-                    </li>
-                    <li class="ticker-item">
-                        <span class="ticker-symbol">CRUDE OIL (CL)</span>
-                        <span class="ticker-price" id="ticker-crude-price">-</span>
-                        <span class="ticker-change" id="ticker-crude-change">-</span>
-                    </li>
-                    <li class="ticker-item">
-                        <span class="ticker-symbol">SOYBEANS (ZS)</span>
-                        <span class="ticker-price" id="ticker-soybeans-price">-</span>
-                        <span class="ticker-change" id="ticker-soybeans-change">-</span>
-                    </li>
-                    <li class="ticker-item">
-                        <span class="ticker-symbol">WHEAT (ZW)</span>
-                        <span class="ticker-price" id="ticker-wheat-price">-</span>
-                        <span class="ticker-change" id="ticker-wheat-change">-</span>
-                    </li>
+                    <!-- Dynamic clickable ticker items populated from summary.json -->
                 </ul>
             </div>
         </div>
@@ -57,6 +32,14 @@
                 <p>Multi-Timeframe Historical Futures Charts &amp; Interactive Elliott Wave Canvas</p>
             </div>
             <div class="header-controls">
+                <button class="watchlist-toggle-btn" id="btnToggleWatchlist" title="Show/Hide Commodities Watchlist">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                    <span>Commodities</span>
+                </button>
                 <div class="data-source-pill" id="dataSourceBadge">
                     <span class="source-dot"></span>
                     <span id="dataSourceText">Loading Yahoo Finance data...</span>
@@ -64,19 +47,59 @@
                 <div class="select-container">
                     <label for="commoditySelect">Active Asset</label>
                     <select id="commoditySelect" class="custom-select">
-                        <option value="gold" selected>Gold (GC)</option>
-                        <option value="silver">Silver (SI)</option>
-                        <option value="crude">Crude Oil (CL)</option>
-                        <option value="soybeans">Soybeans (ZS)</option>
-                        <option value="wheat">Wheat (ZW)</option>
+                        <!-- Grouped optgroups populated dynamically -->
                     </select>
                 </div>
             </div>
         </header>
 
         <!-- Main Workspace -->
-        <main class="main-wrapper">
-            <!-- Left Side: Interactive Multi-Timeframe Charts -->
+        <main class="main-wrapper" id="mainWrapper">
+            <!-- Left Docked Categorized Commodities Watchlist Picker -->
+            <aside class="watchlist-panel card" id="watchlistPanel" aria-label="Commodities Watchlist">
+                <div class="watchlist-topbar">
+                    <div class="watchlist-tab">
+                        <span class="watchlist-tab-title">Com (<span id="watchlistCount">25</span>)</span>
+                    </div>
+                    <div class="watchlist-topbar-actions">
+                        <button class="icon-btn" id="btnExpandAllGroups" title="Expand/Collapse all groups">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+                        <button class="icon-btn" id="btnCloseWatchlist" title="Hide Watchlist">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="watchlist-col-headers">
+                    <span class="wl-col-sym">Symbol</span>
+                    <span class="wl-col-desc">Description</span>
+                    <span class="wl-col-num">Last</span>
+                    <span class="wl-col-time">Time</span>
+                    <span class="wl-col-chg">Change</span>
+                    <span class="wl-col-num">High</span>
+                </div>
+
+                <div class="watchlist-body" id="watchlistBody">
+                    <!-- Categorized groups (Grains, Softs, Indices, Livestock, Metals & Energy) rendered here -->
+                </div>
+
+                <div class="watchlist-search-bar">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="watchlistSearch" placeholder="Search symbol or commodity..." autocomplete="off">
+                    <button class="wl-clear-search" id="btnClearSearch" title="Clear search">&times;</button>
+                </div>
+            </aside>
+
+            <!-- Center: Interactive Multi-Timeframe Charts -->
             <section class="charts-panel">
                 <div class="charts-grid" id="chartsGrid">
                     <!-- 15m Chart -->

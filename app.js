@@ -5,14 +5,17 @@ import {
     calculateFibLevels,
     tickLastCandle,
     spawnNewCandle,
+    formatCommodityPrice,
+    CATEGORY_ORDER,
     COMMODITY_CONFIGS,
     TIMEFRAME_META
 } from './waveEngine.js';
 
 // Application State
+let activeCommodity = "soybeans"; // Default to Soybean (highlighted in reference watchlist)
 let activeTf = "1d";
-let activeLabel = null; // Label currently selected in toolbar (Start, 1, 2, 3, 4, 5, A, B, C)
-let isSimulating = false; // OFF by default so real historical candles stay untouched
+let activeLabel = null;
+let isSimulating = false;
 let maximizedTf = null;
 
 const timeframes = ["15m", "1h", "1d", "1w"];
@@ -21,6 +24,19 @@ const tfNames = { "15m": "15 Minutes", "1h": "Hourly", "1d": "Daily", "1w": "Wee
 let tfData = { "15m": null, "1h": null, "1d": null, "1w": null };
 let tfManualPoints = { "15m": [], "1h": [], "1d": [], "1w": [] };
 let tfShowAuto = { "15m": false, "1h": false, "1d": false, "1w": false };
+
+// Categorized watchlist expand/collapse state
+const groupOpenState = {};
+CATEGORY_ORDER.forEach(cat => {
+    groupOpenState[cat.name] = cat.defaultOpen;
+});
+let watchlistQuery = "";
+
+// Featured ticker keys in the top banner
+const FEATURED_TICKER_KEYS = [
+    "corn", "wheat", "soybeans", "cocoa", "coffee",
+    "live_cattle", "gold", "silver", "crude", "sp500"
+];
 
 // In-memory cache for fetched real market JSON files
 const commodityJsonCache = {};
@@ -33,6 +49,16 @@ let hoverIndex = -1;
 
 // DOM Elements
 const commoditySelect = document.getElementById("commoditySelect");
+const liveTickerEl = document.getElementById("liveTicker");
+const watchlistPanel = document.getElementById("watchlistPanel");
+const watchlistBody = document.getElementById("watchlistBody");
+const watchlistCount = document.getElementById("watchlistCount");
+const watchlistSearch = document.getElementById("watchlistSearch");
+const btnClearSearch = document.getElementById("btnClearSearch");
+const btnToggleWatchlist = document.getElementById("btnToggleWatchlist");
+const btnCloseWatchlist = document.getElementById("btnCloseWatchlist");
+const btnExpandAllGroups = document.getElementById("btnExpandAllGroups");
+
 const waveSelector = document.getElementById("waveSelector");
 const btnAutoDetect = document.getElementById("btnAutoDetect");
 const btnLiveToggle = document.getElementById("btnLiveToggle");
@@ -65,7 +91,7 @@ const chartCanvases = {};
 const chartCtxs = {};
 const labelBoundingBoxes = {};
 
-// Chart layout padding constants (shared by render & mouse hit-testing)
+// Chart layout padding constants
 const PAD_T = 24;
 const PAD_B = 26;
 const PAD_L = 14;
@@ -73,15 +99,146 @@ const PAD_R = 76;
 
 // Initialize the Application
 async function init() {
+    populateGroupedSelect();
     setupTimeframeCanvases();
     setupEventListeners();
     setupAccordions();
 
+    // Restore last selected commodity if stored
+    const savedCommodity = localStorage.getItem("elliott_active_commodity");
+    if (savedCommodity && COMMODITY_CONFIGS[savedCommodity]) {
+        activeCommodity = savedCommodity;
+    }
+    commoditySelect.value = activeCommodity;
+
     await loadSummaryTicker();
+    renderWatchlist();
     await loadCommodityData();
 
-    // Optional tick simulator interval (only runs when user toggles "Simulate Ticks" ON)
     setInterval(runSimulationStep, 2500);
+}
+
+// Build grouped <optgroup> dropdown mirroring the watchlist categories
+function populateGroupedSelect() {
+    commoditySelect.innerHTML = "";
+    CATEGORY_ORDER.forEach(cat => {
+        const group = document.createElement("optgroup");
+        group.label = cat.name;
+        Object.entries(COMMODITY_CONFIGS).forEach(([key, cfg]) => {
+            if (cfg.category === cat.name) {
+                const opt = document.createElement("option");
+                opt.value = key;
+                opt.textContent = `${cfg.name} (${cfg.code})`;
+                group.appendChild(opt);
+            }
+        });
+        commoditySelect.appendChild(group);
+    });
+    commoditySelect.value = activeCommodity;
+}
+
+// Switch active commodity from watchlist, ticker, or dropdown
+async function selectCommodity(key) {
+    if (!COMMODITY_CONFIGS[key]) return;
+    activeCommodity = key;
+    commoditySelect.value = key;
+    localStorage.setItem("elliott_active_commodity", key);
+    renderWatchlist();
+    highlightActiveTicker();
+    await loadCommodityData();
+}
+
+// Render categorized collapsible Commodities Watchlist Picker
+function renderWatchlist() {
+    if (!watchlistBody) return;
+
+    const query = watchlistQuery.trim().toLowerCase();
+    const allKeys = Object.keys(COMMODITY_CONFIGS);
+    if (watchlistCount) watchlistCount.textContent = allKeys.length;
+
+    watchlistBody.innerHTML = "";
+    let totalMatches = 0;
+
+    CATEGORY_ORDER.forEach(cat => {
+        const items = allKeys.filter(key => {
+            const cfg = COMMODITY_CONFIGS[key];
+            if (cfg.category !== cat.name) return false;
+            if (!query) return true;
+            return (
+                cfg.code.toLowerCase().includes(query) ||
+                cfg.name.toLowerCase().includes(query) ||
+                cfg.symbol.toLowerCase().includes(query) ||
+                cfg.category.toLowerCase().includes(query)
+            );
+        });
+
+        if (items.length === 0) return;
+        totalMatches += items.length;
+
+        const isOpen = query ? true : Boolean(groupOpenState[cat.name]);
+
+        const groupEl = document.createElement("div");
+        groupEl.className = `wl-group${isOpen ? "" : " is-collapsed"}`;
+
+        const headerEl = document.createElement("div");
+        headerEl.className = "wl-group-header";
+        headerEl.innerHTML = `
+            <div class="wl-group-left">
+                <span class="wl-chevron">▼</span>
+                <span class="wl-group-dot"></span>
+                <span class="wl-group-name">${cat.name}</span>
+            </div>
+            <span class="wl-group-count">${items.length}</span>
+        `;
+        headerEl.addEventListener("click", () => {
+            groupOpenState[cat.name] = !groupOpenState[cat.name];
+            renderWatchlist();
+        });
+
+        const rowsEl = document.createElement("div");
+        rowsEl.className = "wl-group-rows";
+
+        items.forEach(key => {
+            const cfg = COMMODITY_CONFIGS[key];
+            const entry = summaryData?.commodities?.[key];
+            const decimals = cfg.decimals ?? 2;
+
+            const priceVal = entry ? entry.price : cfg.basePrice;
+            const highVal = entry ? entry.high : cfg.basePrice;
+            const chgVal = entry ? entry.change : 0;
+            const lastTime = entry ? entry.lastTime : "--:--:--";
+
+            const chgClass = chgVal > 0 ? "pos" : (chgVal < 0 ? "neg" : "flat");
+            const chgFormatted = chgVal > 0
+                ? `+${formatCommodityPrice(chgVal, decimals)}`
+                : formatCommodityPrice(chgVal, decimals);
+
+            const rowEl = document.createElement("div");
+            rowEl.className = `wl-row${key === activeCommodity ? " active-row" : ""}`;
+            rowEl.dataset.key = key;
+            rowEl.title = `${cfg.name} (${cfg.symbol}) — Click to load all 4 timeframes`;
+            rowEl.innerHTML = `
+                <span class="wl-sym">${cfg.code}</span>
+                <span class="wl-desc">${cfg.name}</span>
+                <span class="wl-last">${formatCommodityPrice(priceVal, decimals)}</span>
+                <span class="wl-time">${lastTime}</span>
+                <span class="wl-chg ${chgClass}">${chgFormatted}</span>
+                <span class="wl-high">${formatCommodityPrice(highVal, decimals)}</span>
+            `;
+            rowEl.addEventListener("click", () => {
+                selectCommodity(key);
+            });
+            rowsEl.appendChild(rowEl);
+        });
+
+        groupEl.appendChild(headerEl);
+        groupEl.appendChild(rowsEl);
+        watchlistBody.appendChild(groupEl);
+    });
+
+    if (totalMatches === 0) {
+        watchlistBody.innerHTML = `<div class="wl-empty">No commodities match "${watchlistQuery}"</div>`;
+    }
 }
 
 // Map each canvas to its context and install resize/pointer listeners
@@ -111,7 +268,7 @@ function setupTimeframeCanvases() {
     });
 }
 
-// Fetch real multi-commodity summary for the top ticker
+// Fetch real multi-commodity summary for the watchlist and top ticker
 async function loadSummaryTicker() {
     try {
         const resp = await fetch("./data/summary.json", { cache: "no-cache" });
@@ -120,8 +277,9 @@ async function loadSummaryTicker() {
         updateTickerFromSummary();
         updateDataSourceBadge(summaryData.source || "Yahoo Finance", summaryData.updatedAt, false);
     } catch (err) {
-        console.warn("Could not load ./data/summary.json, falling back to local simulation:", err);
+        console.warn("Could not load ./data/summary.json, falling back to local defaults:", err);
         summaryData = null;
+        updateTickerFallback();
         updateDataSourceBadge("Simulated Fallback", null, true);
     }
 }
@@ -140,20 +298,37 @@ function updateDataSourceBadge(source, updatedAt, isFallback) {
     }
 }
 
-// Render real latest futures prices & 1-day changes into the top ticker
+// Render featured clickable futures strip in top ticker
 function updateTickerFromSummary() {
-    if (!summaryData || !summaryData.commodities) return;
-    Object.keys(COMMODITY_CONFIGS).forEach(key => {
-        const entry = summaryData.commodities[key];
-        const priceEl = document.getElementById(`ticker-${key}-price`);
-        const changeEl = document.getElementById(`ticker-${key}-change`);
-        if (!entry || !priceEl || !changeEl) return;
+    if (!liveTickerEl) return;
+    liveTickerEl.innerHTML = "";
 
-        priceEl.textContent = `${entry.prefix}${Number(entry.price).toFixed(2)}`;
+    FEATURED_TICKER_KEYS.forEach(key => {
+        const cfg = COMMODITY_CONFIGS[key];
+        const entry = summaryData?.commodities?.[key];
+        if (!cfg || !entry) return;
+
         const pct = Number(entry.changePct || 0);
         const isUp = pct >= 0;
-        changeEl.className = `ticker-change ${isUp ? "up" : "down"}`;
-        changeEl.textContent = `${isUp ? "▲" : "▼"} ${Math.abs(pct).toFixed(2)}%`;
+        const decimals = cfg.decimals ?? 2;
+
+        const li = document.createElement("li");
+        li.className = `ticker-item${key === activeCommodity ? " active-ticker" : ""}`;
+        li.dataset.key = key;
+        li.innerHTML = `
+            <span class="ticker-symbol">${cfg.name.toUpperCase()} (${cfg.code})</span>
+            <span class="ticker-price" id="ticker-${key}-price">${cfg.prefix}${formatCommodityPrice(entry.price, decimals)}</span>
+            <span class="ticker-change ${isUp ? "up" : "down"}" id="ticker-${key}-change">${isUp ? "▲" : "▼"} ${Math.abs(pct).toFixed(2)}%</span>
+        `;
+        li.addEventListener("click", () => selectCommodity(key));
+        liveTickerEl.appendChild(li);
+    });
+}
+
+function highlightActiveTicker() {
+    if (!liveTickerEl) return;
+    liveTickerEl.querySelectorAll(".ticker-item").forEach(li => {
+        li.classList.toggle("active-ticker", li.dataset.key === activeCommodity);
     });
 }
 
@@ -171,7 +346,7 @@ async function fetchCommodityJson(commodity) {
 
 // Load real multi-timeframe historical data for the selected commodity
 async function loadCommodityData() {
-    const commodity = commoditySelect.value;
+    const commodity = activeCommodity;
     const savedState = getSavedState(commodity);
 
     let realDoc = null;
@@ -188,8 +363,11 @@ async function loadCommodityData() {
             tfData[tf] = buildTimeframeData(commodity, tf, realDoc.timeframes[tf], {
                 commodityName: realDoc.commodityName,
                 symbol: realDoc.symbol,
+                code: realDoc.code,
+                category: realDoc.category,
                 prefix: realDoc.prefix,
                 unit: realDoc.unit,
+                decimals: realDoc.decimals,
                 source: realDoc.source,
                 updatedAt: realDoc.updatedAt
             });
@@ -197,14 +375,12 @@ async function loadCommodityData() {
             tfData[tf] = generateCommodityData(commodity, tf);
         }
 
-        // Update badge with actual bar count & span
         const badgeEl = document.getElementById(`badge-${tf}`);
         if (badgeEl && tfData[tf]) {
             const baseBadge = TIMEFRAME_META[tf]?.badge || tf;
             badgeEl.textContent = `${baseBadge} (${tfData[tf].prices.length} bars)`;
         }
 
-        // Restore saved drawings safely (re-aligning by timestamp if available)
         if (savedState && savedState.tfManualPoints && Array.isArray(savedState.tfManualPoints[tf])) {
             const candles = tfData[tf].prices;
             tfManualPoints[tf] = savedState.tfManualPoints[tf]
@@ -215,12 +391,13 @@ async function loadCommodityData() {
                         if (found !== -1) idx = found;
                     }
                     if (idx < 0 || idx >= candles.length) return null;
-                    const isTrough = ["Start", "2", "4", "A", "C"].includes(pt.label);
+                    const isTrough = pt.type ? pt.type === "trough" : ["Start", "2", "4", "A", "C"].includes(pt.label);
                     return {
                         label: pt.label,
                         index: idx,
                         ts: candles[idx].ts,
-                        price: isTrough ? candles[idx].l : candles[idx].h
+                        price: isTrough ? candles[idx].l : candles[idx].h,
+                        type: isTrough ? "trough" : "peak"
                     };
                 })
                 .filter(Boolean);
@@ -230,10 +407,6 @@ async function loadCommodityData() {
             tfShowAuto[tf] = false;
         }
     });
-
-    if (!summaryData) {
-        updateTickerFallback();
-    }
 
     activeLabel = null;
     document.querySelectorAll(".tool-button").forEach(b => b.classList.remove("active"));
@@ -254,7 +427,8 @@ function setActiveTimeframe(tf) {
         }
     });
 
-    activeTfIndicator.textContent = `${tfNames[tf]} Chart`;
+    const cfg = COMMODITY_CONFIGS[activeCommodity];
+    activeTfIndicator.textContent = `${cfg ? cfg.name : ""} • ${tfNames[tf]}`;
 
     updateFibonacciPanel();
     updateValidationSidebar();
@@ -262,7 +436,7 @@ function setActiveTimeframe(tf) {
     if (activeLabel) {
         setInstruction(`Drawing Mode Active: Click a candlestick on the active chart to place Wave [${activeLabel}].`, "info");
     } else {
-        setInstruction(`Hover over any chart to inspect historical OHLCV bars. Select a wave label on the right to draw manually on the ${tfNames[tf]} chart.`, "info");
+        setInstruction(`Viewing ${cfg ? `${cfg.name} (${cfg.symbol})` : activeCommodity}. Hover any chart for OHLCV details, or pick a wave label on the right to draw.`, "info");
     }
 }
 
@@ -273,7 +447,8 @@ function updateFibonacciPanel() {
     if (!dataObj) return;
 
     let fibSource = null;
-    const prefix = dataObj.prefix;
+    const prefix = dataObj.prefix || "";
+    const decimals = dataObj.decimals ?? 2;
 
     const manualPts = tfManualPoints[tf];
     const startPt = manualPts.find(p => p.label === "Start");
@@ -290,12 +465,12 @@ function updateFibonacciPanel() {
     }
 
     if (fibSource) {
-        fib161.textContent = `${prefix}${fibSource["161.8%"].toFixed(2)}`;
-        fib100.textContent = `${prefix}${fibSource["100.0%"].toFixed(2)}`;
-        fib61.textContent = `${prefix}${fibSource["61.8%"].toFixed(2)}`;
-        fib50.textContent = `${prefix}${fibSource["50.0%"].toFixed(2)}`;
-        fib38.textContent = `${prefix}${fibSource["38.2%"].toFixed(2)}`;
-        fib0.textContent = `${prefix}${fibSource["0.0%"].toFixed(2)}`;
+        fib161.textContent = `${prefix}${formatCommodityPrice(fibSource["161.8%"], decimals)}`;
+        fib100.textContent = `${prefix}${formatCommodityPrice(fibSource["100.0%"], decimals)}`;
+        fib61.textContent = `${prefix}${formatCommodityPrice(fibSource["61.8%"], decimals)}`;
+        fib50.textContent = `${prefix}${formatCommodityPrice(fibSource["50.0%"], decimals)}`;
+        fib38.textContent = `${prefix}${formatCommodityPrice(fibSource["38.2%"], decimals)}`;
+        fib0.textContent = `${prefix}${formatCommodityPrice(fibSource["0.0%"], decimals)}`;
     } else {
         [fib161, fib100, fib61, fib50, fib38, fib0].forEach(el => el.textContent = "-");
     }
@@ -369,7 +544,6 @@ function renderChart(tf) {
     const len = candles.length;
     if (len === 0) return;
 
-    // Find Price Limits
     let minP = Infinity;
     let maxP = -Infinity;
     candles.forEach(c => {
@@ -378,42 +552,35 @@ function renderChart(tf) {
     });
 
     const diff = maxP - minP;
-    const padP = diff * 0.1 || 1; // 10% vertical padding for wave labels
+    const padP = diff * 0.1 || 1;
     const maxBound = maxP + padP;
     const minBound = minP - padP;
 
+    const decimals = dataObj.decimals ?? 2;
+    const prefix = dataObj.prefix || "";
+
     const getX = (idx) => PAD_L + (len > 1 ? (idx / (len - 1)) * plotW : plotW / 2);
     const getY = (price) => PAD_T + (1 - (price - minBound) / (maxBound - minBound)) * plotH;
-    const getPriceVal = (yCoord) => {
-        const val = minBound + (1 - (yCoord - PAD_T) / plotH) * (maxBound - minBound);
-        return parseFloat(val.toFixed(2));
-    };
+    const getPriceVal = (yCoord) => minBound + (1 - (yCoord - PAD_T) / plotH) * (maxBound - minBound);
 
-    // 1. Draw Grid Lines & Axis Labels
-    drawGridLines(ctx, getX, getY, getPriceVal, w, h, plotW, plotH, candles, dataObj.prefix);
+    drawGridLines(ctx, getX, getY, getPriceVal, w, h, plotW, plotH, candles, prefix, decimals);
 
-    // 2. Draw Timeframe Watermark in background
+    // Watermark
     ctx.save();
-    ctx.fillStyle = "rgba(56, 189, 248, 0.03)";
-    ctx.font = "800 4.2rem 'Outfit'";
+    ctx.fillStyle = "rgba(56, 189, 248, 0.032)";
+    ctx.font = "800 3.6rem 'Outfit'";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${dataObj.symbol || ""} ${tf.toUpperCase()}`.trim(), (w - PAD_R) / 2, h / 2);
+    ctx.fillText(`${dataObj.code || dataObj.symbol || ""} ${tf.toUpperCase()}`.trim(), (w - PAD_R) / 2, h / 2);
     ctx.restore();
 
-    // 3. Draw Volume Bars (Subtle Overlay)
     drawVolumeOverlay(ctx, candles, getX, h, plotW, plotH);
-
-    // 4. Draw Candlesticks
     drawCandlesticks(ctx, candles, getX, getY, plotW, len);
 
-    // Reset collision label tracker
     labelBoundingBoxes[tf] = [];
 
-    // 5. Draw Active Rules Overlays (Overlap alerts, retracement alerts)
     drawRuleViolationsOverlays(ctx, tf, getX, getY);
 
-    // 6. Draw Wave Overlays (Auto-detected or Manual)
     if (tfShowAuto[tf]) {
         drawWavePoints(ctx, tf, dataObj.wavePoints, getX, getY, h, "#fbbf24");
     }
@@ -421,19 +588,17 @@ function renderChart(tf) {
         drawWavePoints(ctx, tf, tfManualPoints[tf], getX, getY, h, "#10b981");
     }
 
-    // 7. Draw Snapping crosshair overlay & OHLCV tooltip
-    drawCrosshairAndSnapping(ctx, tf, getX, getY, plotW, w, h, candles, dataObj.prefix);
+    drawCrosshairAndSnapping(ctx, tf, getX, getY, plotW, w, h, candles, prefix, decimals);
 }
 
 // Helper: Grid Lines
-function drawGridLines(ctx, getX, getY, getPriceVal, w, h, plotW, plotH, candles, prefix) {
+function drawGridLines(ctx, getX, getY, getPriceVal, w, h, plotW, plotH, candles, prefix, decimals) {
     ctx.save();
     ctx.lineWidth = 0.5;
     ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
     ctx.font = "500 10px 'JetBrains Mono'";
     ctx.fillStyle = "#6b7280";
 
-    // Horizontal grid & price indicators
     const steps = 6;
     for (let i = 0; i <= steps; i++) {
         const y = PAD_T + (i / steps) * plotH;
@@ -448,10 +613,9 @@ function drawGridLines(ctx, getX, getY, getPriceVal, w, h, plotW, plotH, candles
         ctx.setLineDash([]);
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(`${prefix}${price.toFixed(2)}`, w - PAD_R + 6, y);
+        ctx.fillText(`${prefix}${formatCommodityPrice(price, decimals)}`, w - PAD_R + 6, y);
     }
 
-    // Vertical grid & timestamps (adaptive count so labels never crowd)
     const vSteps = plotW < 420 ? 4 : 6;
     for (let i = 0; i < vSteps; i++) {
         const idx = Math.floor((i / (vSteps - 1)) * (candles.length - 1));
@@ -493,7 +657,7 @@ function drawVolumeOverlay(ctx, candles, getX, h, plotW, plotH) {
     ctx.restore();
 }
 
-// Helper: Candlesticks (scales cleanly from 80 to 270+ bars)
+// Helper: Candlesticks
 function drawCandlesticks(ctx, candles, getX, getY, plotW, len) {
     ctx.save();
     const spacing = plotW / Math.max(1, len);
@@ -511,13 +675,11 @@ function drawCandlesticks(ctx, candles, getX, getY, plotW, len) {
         ctx.strokeStyle = isBull ? "#10b981" : "#f43f5e";
         ctx.fillStyle = isBull ? "rgba(16, 185, 129, 0.55)" : "rgba(244, 63, 94, 0.55)";
 
-        // Wick
         ctx.beginPath();
         ctx.moveTo(x, yHigh);
         ctx.lineTo(x, yLow);
         ctx.stroke();
 
-        // Body
         const topY = Math.min(yOpen, yClose);
         const botY = Math.max(yOpen, yClose);
         const height = Math.max(1, botY - topY);
@@ -613,7 +775,6 @@ function drawWavePoints(ctx, tf, points, getX, getY, h, color) {
         const x = getX(p.index);
         const priceY = getY(p.price);
 
-        // Place peaks above and troughs below (handling both bullish and bearish impulses)
         const isTrough = p.type ? p.type === "trough" : ["Start", "2", "4", "A", "C"].includes(p.label);
         const rawY = isTrough ? priceY + 20 : priceY - 20;
         const y = Math.max(PAD_T + 11, Math.min(h - PAD_B - 11, rawY));
@@ -648,7 +809,7 @@ function drawWavePoints(ctx, tf, points, getX, getY, h, color) {
 }
 
 // Helper: Render snapping crosshair & floating OHLCV tooltip
-function drawCrosshairAndSnapping(ctx, tf, getX, getY, plotW, w, h, candles, prefix) {
+function drawCrosshairAndSnapping(ctx, tf, getX, getY, plotW, w, h, candles, prefix, decimals) {
     const tooltipEl = document.getElementById(`tooltip-${tf}`);
     const canvas = chartCanvases[tf];
     const mouseEvt = canvas._lastMouseEvt;
@@ -703,9 +864,8 @@ function drawCrosshairAndSnapping(ctx, tf, getX, getY, plotW, w, h, candles, pre
     ctx.arc(sx, sy, 5, 0, 2 * Math.PI);
     ctx.stroke();
 
-    // Right price badge
     ctx.font = "bold 10px 'JetBrains Mono'";
-    const priceText = `${prefix}${snapPrice.toFixed(2)}`;
+    const priceText = `${prefix}${formatCommodityPrice(snapPrice, decimals)}`;
     const tw = ctx.measureText(priceText).width;
     ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
     ctx.fillRect(w - PAD_R + 1, sy - 8, tw + 10, 16);
@@ -716,7 +876,6 @@ function drawCrosshairAndSnapping(ctx, tf, getX, getY, plotW, w, h, candles, pre
     ctx.textAlign = "left";
     ctx.fillText(priceText, w - PAD_R + 6, sy);
 
-    // Bottom time badge
     const timeText = candle.time;
     const ttw = ctx.measureText(timeText).width;
     const boxX = Math.max(PAD_L, Math.min(w - PAD_R - ttw - 8, sx - ttw / 2 - 4));
@@ -729,14 +888,13 @@ function drawCrosshairAndSnapping(ctx, tf, getX, getY, plotW, w, h, candles, pre
     ctx.fillText(timeText, boxX + 4, h - PAD_B + 5);
     ctx.restore();
 
-    // Floating OHLCV tooltip card
     if (tooltipEl) {
         const barPct = candle.o ? ((candle.c - candle.o) / candle.o) * 100 : 0;
         const pctColor = barPct >= 0 ? "#10b981" : "#f43f5e";
         tooltipEl.innerHTML = `
             <div class="tooltip-date">${candle.date || candle.time}</div>
-            <div>O: ${prefix}${candle.o.toFixed(2)} &nbsp; H: ${prefix}${candle.h.toFixed(2)}</div>
-            <div>L: ${prefix}${candle.l.toFixed(2)} &nbsp; C: <strong style="color:${pctColor}">${prefix}${candle.c.toFixed(2)}</strong></div>
+            <div>O: ${prefix}${formatCommodityPrice(candle.o, decimals)} &nbsp; H: ${prefix}${formatCommodityPrice(candle.h, decimals)}</div>
+            <div>L: ${prefix}${formatCommodityPrice(candle.l, decimals)} &nbsp; C: <strong style="color:${pctColor}">${prefix}${formatCommodityPrice(candle.c, decimals)}</strong></div>
             <div>Chg: <span style="color:${pctColor}">${barPct >= 0 ? "+" : ""}${barPct.toFixed(2)}%</span> &nbsp; Vol: ${(candle.v || 0).toLocaleString()}</div>
         `;
         const tipLeft = mx > w * 0.55 ? Math.max(10, mx - 185) : Math.min(w - PAD_R - 180, mx + 14);
@@ -758,14 +916,12 @@ function handleMouseDown(tf, e) {
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
-    // Hit test for dragging placed wave markers
     const clickedLabel = labelBoundingBoxes[tf].find(box => {
         const dist = Math.hypot(mx - box.cx, my - box.cy);
         return dist <= box.radius;
     });
 
     if (clickedLabel) {
-        // If dragging an auto-detected wave, clone auto points into manual points so user can tweak them directly!
         if (tfShowAuto[tf] && tfManualPoints[tf].length === 0 && tfData[tf]?.wavePoints?.length) {
             tfManualPoints[tf] = tfData[tf].wavePoints.map(p => ({ ...p }));
         }
@@ -777,7 +933,6 @@ function handleMouseDown(tf, e) {
         return;
     }
 
-    // Place label mode
     if (activeLabel && hoverIndex !== -1) {
         const dataObj = tfData[tf];
         const candle = dataObj.prices[hoverIndex];
@@ -869,12 +1024,66 @@ function handleMouseLeave(tf) {
     renderChart(tf);
 }
 
-// Setup Header & Button Event Listeners
+// Toggle Watchlist panel visibility and redraw charts to fit new width
+function setWatchlistOpen(isOpen) {
+    if (!watchlistPanel) return;
+    watchlistPanel.classList.toggle("collapsed", !isOpen);
+    if (btnToggleWatchlist) btnToggleWatchlist.classList.toggle("active", isOpen);
+    setTimeout(() => {
+        timeframes.forEach(tf => renderChart(tf));
+    }, 50);
+}
+
+// Setup Header, Watchlist, & Button Event Listeners
 function setupEventListeners() {
     commoditySelect.addEventListener("change", () => {
-        loadCommodityData();
+        selectCommodity(commoditySelect.value);
     });
 
+    // Watchlist visibility toggles
+    if (btnToggleWatchlist) {
+        btnToggleWatchlist.classList.add("active");
+        btnToggleWatchlist.addEventListener("click", () => {
+            const currentlyClosed = watchlistPanel.classList.contains("collapsed");
+            setWatchlistOpen(currentlyClosed);
+        });
+    }
+    if (btnCloseWatchlist) {
+        btnCloseWatchlist.addEventListener("click", () => setWatchlistOpen(false));
+    }
+
+    // Expand / Collapse all watchlist categories
+    if (btnExpandAllGroups) {
+        btnExpandAllGroups.addEventListener("click", () => {
+            const allOpen = CATEGORY_ORDER.every(c => groupOpenState[c.name]);
+            CATEGORY_ORDER.forEach(c => {
+                groupOpenState[c.name] = !allOpen;
+            });
+            renderWatchlist();
+        });
+    }
+
+    // Watchlist live search filter
+    if (watchlistSearch) {
+        watchlistSearch.addEventListener("input", (e) => {
+            watchlistQuery = e.target.value;
+            if (btnClearSearch) {
+                btnClearSearch.classList.toggle("visible", watchlistQuery.length > 0);
+            }
+            renderWatchlist();
+        });
+    }
+    if (btnClearSearch) {
+        btnClearSearch.addEventListener("click", () => {
+            watchlistQuery = "";
+            watchlistSearch.value = "";
+            btnClearSearch.classList.remove("visible");
+            renderWatchlist();
+            watchlistSearch.focus();
+        });
+    }
+
+    // Wave Palette Selectors
     waveSelector.addEventListener("click", (e) => {
         const btn = e.target.closest(".tool-button");
         if (!btn) return;
@@ -893,7 +1102,7 @@ function setupEventListeners() {
         }
     });
 
-    // Auto-Detect click (runs ZigZag/Elliott Wave scan on real historical prices)
+    // Auto-Detect click
     btnAutoDetect.addEventListener("click", () => {
         const tf = activeTf;
         tfShowAuto[tf] = true;
@@ -948,7 +1157,6 @@ function setupEventListeners() {
 
     // Clear All
     btnClearAll.addEventListener("click", () => {
-        const commodity = commoditySelect.value;
         timeframes.forEach(tf => {
             tfManualPoints[tf] = [];
             tfShowAuto[tf] = false;
@@ -956,7 +1164,7 @@ function setupEventListeners() {
         activeLabel = null;
         document.querySelectorAll(".tool-button").forEach(b => b.classList.remove("active"));
 
-        localStorage.removeItem(`elliott_state_v2_${commodity}`);
+        localStorage.removeItem(`elliott_state_v2_${activeCommodity}`);
 
         updateFibonacciPanel();
         updateValidationSidebar();
@@ -1016,11 +1224,11 @@ function setupAccordions() {
     });
 }
 
-// Optional Background Task: Simulated tick updates (only active when user opts in)
+// Optional Background Task: Simulated tick updates
 function runSimulationStep() {
     if (!isSimulating) return;
 
-    const commodity = commoditySelect.value;
+    const commodity = activeCommodity;
     const config = COMMODITY_CONFIGS[commodity];
 
     timeframes.forEach(tf => {
@@ -1047,15 +1255,15 @@ function runSimulationStep() {
         }
     });
 
-    // Update active commodity in ticker during simulation
     const d1 = tfData["1d"];
     if (d1 && d1.prices.length >= 2) {
         const priceEl = document.getElementById(`ticker-${commodity}-price`);
         const changeEl = document.getElementById(`ticker-${commodity}-change`);
         const last = d1.prices[d1.prices.length - 1].c;
         const prev = d1.prices[d1.prices.length - 2].c;
+        const decimals = config.decimals ?? 2;
         if (priceEl && changeEl && prev) {
-            priceEl.textContent = `${config.prefix}${last.toFixed(2)}`;
+            priceEl.textContent = `${config.prefix}${formatCommodityPrice(last, decimals)}`;
             const pct = ((last - prev) / prev) * 100;
             const isUp = pct >= 0;
             changeEl.className = `ticker-change ${isUp ? "up" : "down"}`;
@@ -1068,28 +1276,33 @@ function runSimulationStep() {
     timeframes.forEach(tf => renderChart(tf));
 }
 
-// Fallback ticker update only when summary.json is unavailable
+// Fallback ticker when summary.json is unavailable
 function updateTickerFallback() {
-    Object.keys(COMMODITY_CONFIGS).forEach(key => {
+    if (!liveTickerEl) return;
+    liveTickerEl.innerHTML = "";
+    FEATURED_TICKER_KEYS.forEach(key => {
         const conf = COMMODITY_CONFIGS[key];
-        const priceEl = document.getElementById(`ticker-${key}-price`);
-        const changeEl = document.getElementById(`ticker-${key}-change`);
-        if (priceEl && changeEl) {
-            priceEl.textContent = `${conf.prefix}${conf.basePrice.toFixed(2)}`;
-            changeEl.className = "ticker-change up";
-            changeEl.textContent = "▲ 0.00%";
-        }
+        if (!conf) return;
+        const li = document.createElement("li");
+        li.className = `ticker-item${key === activeCommodity ? " active-ticker" : ""}`;
+        li.dataset.key = key;
+        li.innerHTML = `
+            <span class="ticker-symbol">${conf.name.toUpperCase()} (${conf.code})</span>
+            <span class="ticker-price" id="ticker-${key}-price">${conf.prefix}${formatCommodityPrice(conf.basePrice, conf.decimals)}</span>
+            <span class="ticker-change up" id="ticker-${key}-change">▲ 0.00%</span>
+        `;
+        li.addEventListener("click", () => selectCommodity(key));
+        liveTickerEl.appendChild(li);
     });
 }
 
-// Local State Persistence (v2 keyed to real historical timeframes)
+// Local State Persistence
 function saveStateToStorage() {
-    const commodity = commoditySelect.value;
     const state = {
         tfManualPoints,
         tfShowAuto
     };
-    localStorage.setItem(`elliott_state_v2_${commodity}`, JSON.stringify(state));
+    localStorage.setItem(`elliott_state_v2_${activeCommodity}`, JSON.stringify(state));
 }
 
 function getSavedState(commodity) {

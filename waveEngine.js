@@ -1,12 +1,54 @@
 // Elliott Wave Analysis Engine - Real Market Data Adapter, Pivot Scanner & Rule Validator
 
+export const CATEGORY_ORDER = [
+    { name: "Grains", defaultOpen: true },
+    { name: "Softs", defaultOpen: true },
+    { name: "Indices", defaultOpen: false },
+    { name: "Livestock", defaultOpen: true },
+    { name: "Metals & Energy", defaultOpen: true }
+];
+
 export const COMMODITY_CONFIGS = {
-    gold: { symbol: "GC=F", name: "Gold (GC)", basePrice: 3550, vol: 0.012, prefix: "$", unit: "USD/oz" },
-    silver: { symbol: "SI=F", name: "Silver (SI)", basePrice: 42.0, vol: 0.018, prefix: "$", unit: "USD/oz" },
-    crude: { symbol: "CL=F", name: "Crude Oil (CL)", basePrice: 80.0, vol: 0.022, prefix: "$", unit: "USD/bbl" },
-    soybeans: { symbol: "ZS=F", name: "Soybeans (ZS)", basePrice: 1260, vol: 0.014, prefix: "¢", unit: "USX/bu" },
-    wheat: { symbol: "ZW=F", name: "Wheat (ZW)", basePrice: 545, vol: 0.016, prefix: "¢", unit: "USX/bu" }
+    // Grains
+    corn:          { symbol: "ZC=F", code: "ZC", name: "Corn",           category: "Grains",          basePrice: 442.25,  vol: 0.015, prefix: "¢", unit: "USX/bu",   decimals: 2 },
+    wheat:         { symbol: "ZW=F", code: "ZW", name: "Wheat",          category: "Grains",          basePrice: 547.75,  vol: 0.016, prefix: "¢", unit: "USX/bu",   decimals: 2 },
+    soybeans:      { symbol: "ZS=F", code: "ZS", name: "Soybean",        category: "Grains",          basePrice: 1269.75, vol: 0.014, prefix: "¢", unit: "USX/bu",   decimals: 2 },
+    soybean_oil:   { symbol: "ZL=F", code: "ZL", name: "Soybean Oil",    category: "Grains",          basePrice: 59.56,   vol: 0.018, prefix: "¢", unit: "USX/lb",   decimals: 2 },
+    soybean_meal:  { symbol: "ZM=F", code: "ZM", name: "Soybean Meal",   category: "Grains",          basePrice: 342.8,   vol: 0.016, prefix: "$", unit: "USD/ton",  decimals: 1 },
+    kc_wheat:      { symbol: "KE=F", code: "KE", name: "KC Wheat",       category: "Grains",          basePrice: 588.25,  vol: 0.017, prefix: "¢", unit: "USX/bu",   decimals: 2 },
+    rough_rice:    { symbol: "ZR=F", code: "ZR", name: "Rough Rice",     category: "Grains",          basePrice: 19.55,   vol: 0.015, prefix: "$", unit: "USD/cwt",  decimals: 3 },
+
+    // Softs
+    cocoa:         { symbol: "CC=F", code: "CC", name: "Cocoa",          category: "Softs",           basePrice: 5167,    vol: 0.025, prefix: "$", unit: "USD/ton",  decimals: 0 },
+    coffee:        { symbol: "KC=F", code: "KC", name: "Coffee",         category: "Softs",           basePrice: 281.45,  vol: 0.022, prefix: "¢", unit: "USX/lb",   decimals: 2 },
+    cotton:        { symbol: "CT=F", code: "CT", name: "Cotton #2",      category: "Softs",           basePrice: 84.29,   vol: 0.018, prefix: "¢", unit: "USX/lb",   decimals: 2 },
+    sugar:         { symbol: "SB=F", code: "SB", name: "Sugar #11",      category: "Softs",           basePrice: 17.00,   vol: 0.020, prefix: "¢", unit: "USX/lb",   decimals: 2 },
+    orange_juice:  { symbol: "OJ=F", code: "OJ", name: "Orange Juice",   category: "Softs",           basePrice: 121.80,  vol: 0.024, prefix: "¢", unit: "USX/lb",   decimals: 2 },
+
+    // Indices
+    sp500:         { symbol: "ES=F",     code: "ES",  name: "E-Mini S&P 500", category: "Indices",    basePrice: 7295.50, vol: 0.011, prefix: "",  unit: "pts",      decimals: 2 },
+    nasdaq:        { symbol: "NQ=F",     code: "NQ",  name: "Nasdaq-100",     category: "Indices",    basePrice: 27384,   vol: 0.014, prefix: "",  unit: "pts",      decimals: 2 },
+    dow:           { symbol: "YM=F",     code: "YM",  name: "Mini Dow",       category: "Indices",    basePrice: 49699,   vol: 0.010, prefix: "",  unit: "pts",      decimals: 0 },
+    russell:       { symbol: "RTY=F",    code: "RTY", name: "Russell 2000",   category: "Indices",    basePrice: 2626.6,  vol: 0.015, prefix: "",  unit: "pts",      decimals: 1 },
+    dxy:           { symbol: "DX-Y.NYB", code: "DX",  name: "US Dollar",      category: "Indices",    basePrice: 107.42,  vol: 0.007, prefix: "",  unit: "idx",      decimals: 2 },
+
+    // Livestock
+    lean_hogs:     { symbol: "HE=F", code: "HE", name: "Lean Hogs",      category: "Livestock",       basePrice: 55.700,  vol: 0.018, prefix: "¢", unit: "USX/lb",   decimals: 3 },
+    feeder_cattle: { symbol: "GF=F", code: "GF", name: "Feeder Cattle",  category: "Livestock",       basePrice: 326.450, vol: 0.014, prefix: "¢", unit: "USX/lb",   decimals: 3 },
+    live_cattle:   { symbol: "LE=F", code: "LE", name: "Live Cattle",    category: "Livestock",       basePrice: 228.100, vol: 0.012, prefix: "¢", unit: "USX/lb",   decimals: 3 },
+
+    // Metals & Energy
+    gold:          { symbol: "GC=F", code: "GC", name: "Gold",           category: "Metals & Energy", basePrice: 3550.00, vol: 0.012, prefix: "$", unit: "USD/oz",   decimals: 2 },
+    silver:        { symbol: "SI=F", code: "SI", name: "Silver",         category: "Metals & Energy", basePrice: 42.00,   vol: 0.018, prefix: "$", unit: "USD/oz",   decimals: 2 },
+    copper:        { symbol: "HG=F", code: "HG", name: "Copper",         category: "Metals & Energy", basePrice: 6.036,   vol: 0.016, prefix: "$", unit: "USD/lb",   decimals: 3 },
+    crude:         { symbol: "CL=F", code: "CL", name: "Crude Oil",      category: "Metals & Energy", basePrice: 80.00,   vol: 0.022, prefix: "$", unit: "USD/bbl",  decimals: 2 },
+    natgas:        { symbol: "NG=F", code: "NG", name: "Natural Gas",    category: "Metals & Energy", basePrice: 2.685,   vol: 0.032, prefix: "$", unit: "USD/MMBtu", decimals: 3 }
 };
+
+export function formatCommodityPrice(val, decimals = 2) {
+    if (val === null || val === undefined || isNaN(val)) return "-";
+    return Number(val).toFixed(decimals);
+}
 
 export const TIMEFRAME_META = {
     "15m": { name: "15 Minutes", badge: "Intraday • ~2 Days" },
@@ -42,10 +84,13 @@ export function buildTimeframeData(commodityKey, timeframe, candles, meta = {}) 
         : null;
 
     return {
-        commodityName: meta.commodityName || config.name,
+        commodityName: meta.commodityName || `${config.name} (${config.code})`,
         symbol: meta.symbol || config.symbol,
-        prefix: meta.prefix || config.prefix,
+        code: meta.code || config.code,
+        category: meta.category || config.category,
+        prefix: meta.prefix !== undefined ? meta.prefix : config.prefix,
         unit: meta.unit || config.unit,
+        decimals: meta.decimals !== undefined ? meta.decimals : (config.decimals ?? 2),
         source: meta.source || "Yahoo Finance",
         updatedAt: meta.updatedAt || null,
         timeframe,

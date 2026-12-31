@@ -1,0 +1,51 @@
+{
+  "updatedAt": "2026-12-31T19:11:50Z",
+  "source": "Yahoo Finance",
+  "commodities": {
+    "gold": {
+      "symbol": "GC=F",
+      "name": "Gold (GC)",
+      "prefix": "$",
+      "price": 3533.6,
+      "prevClose": 3564.2,
+      "changePct": -0.86,
+      "asOf": "2026-12-30"
+    },
+    "silver": {
+      "symbol": "SI=F",
+      "name": "Silver (SI)",
+      "prefix": "$",
+      "price": 40.27,
+      "prevClose": 41.13,
+      "changePct": -2.09,
+      "asOf": "2026-12-30"
+    },
+    "crude": {
+      "symbol": "CL=F",
+      "name": "Crude Oil (CL)",
+      "prefix": "$",
+      "price": 76.36,
+      "prevClose": 78.93,
+      "changePct": -3.26,
+      "asOf": "2026-12-30"
+    },
+    "soybeans": {
+      "symbol": "ZS=F",
+      "name": "Soybeans (ZS)",
+      "prefix": "\u00a2",
+      "price": 1266.25,
+      "prevClose": 1265.75,
+      "changePct": 0.04,
+      "asOf": "2026-12-30"
+    },
+    "wheat": {
+      "symbol": "ZW=F",
+      "name": "Wheat (ZW)",
+      "prefix": "\u00a2",
+      "price": 551.0,
+      "prevClose": 548.25,
+      "changePct": 0.5,
+      "asOf": "2026-12-30"
+    }
+  }
+}

@@ -1,175 +1,359 @@
-// Elliott Wave Analysis Engine - Commodity Simulator & Rule Validator
+// Elliott Wave Analysis Engine - Real Market Data Adapter, Pivot Scanner & Rule Validator
 
 export const COMMODITY_CONFIGS = {
-    gold: { name: "Gold (GC)", basePrice: 2000, vol: 0.012, prefix: "$", trend: 0.0002 },
-    silver: { name: "Silver (SI)", basePrice: 28.50, vol: 0.018, prefix: "$", trend: 0.0001 },
-    crude: { name: "Crude Oil (CL)", basePrice: 78.0, vol: 0.022, prefix: "$", trend: -0.00015 },
-    soybeans: { name: "Soybeans (ZS)", basePrice: 1180, vol: 0.014, prefix: "¢", trend: 0.0001 },
-    wheat: { name: "Wheat (ZW)", basePrice: 560, vol: 0.016, prefix: "¢", trend: 0.00008 }
+    gold: { symbol: "GC=F", name: "Gold (GC)", basePrice: 3550, vol: 0.012, prefix: "$", unit: "USD/oz" },
+    silver: { symbol: "SI=F", name: "Silver (SI)", basePrice: 42.0, vol: 0.018, prefix: "$", unit: "USD/oz" },
+    crude: { symbol: "CL=F", name: "Crude Oil (CL)", basePrice: 80.0, vol: 0.022, prefix: "$", unit: "USD/bbl" },
+    soybeans: { symbol: "ZS=F", name: "Soybeans (ZS)", basePrice: 1260, vol: 0.014, prefix: "¢", unit: "USX/bu" },
+    wheat: { symbol: "ZW=F", name: "Wheat (ZW)", basePrice: 545, vol: 0.016, prefix: "¢", unit: "USX/bu" }
+};
+
+export const TIMEFRAME_META = {
+    "15m": { name: "15 Minutes", badge: "Intraday • ~2 Days" },
+    "1h":  { name: "Hourly",     badge: "Swing • ~2 Weeks" },
+    "1d":  { name: "Daily",      badge: "Primary • 1 Year" },
+    "1w":  { name: "Weekly",     badge: "Macro • 5 Years" }
 };
 
 /**
- * Generates simulated time timestamps.
+ * Wraps real fetched OHLCV candles for a single timeframe into the dashboard's chart data structure
+ * and runs automated ZigZag + Elliott Wave impulse/correction detection on the real price history.
  */
-function generateTimeLabels(timeframe, count, startDate = new Date()) {
-    const labels = [];
-    for (let i = count - 1; i >= 0; i--) {
-        let date = new Date(startDate);
-        if (timeframe === "15m") {
-            date.setMinutes(startDate.getMinutes() - i * 15);
-            labels.push(date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-        } else if (timeframe === "1h") {
-            date.setHours(startDate.getHours() - i);
-            labels.push(date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-        } else if (timeframe === "1d") {
-            date.setDate(startDate.getDate() - i);
-            labels.push(date.toLocaleDateString([], { month: 'short', day: 'numeric' }));
-        } else if (timeframe === "1w") {
-            date.setDate(startDate.getDate() - i * 7);
-            labels.push(date.toLocaleDateString([], { month: 'short', day: 'numeric' }));
-        }
-    }
-    return labels;
-}
-
-/**
- * Generates commodity price data containing an underlying Elliott Wave structure,
- * overlaid with Geometric Brownian Motion noise and volume metrics.
- */
-export function generateCommodityData(commodityKey, timeframe) {
+export function buildTimeframeData(commodityKey, timeframe, candles, meta = {}) {
     const config = COMMODITY_CONFIGS[commodityKey] || COMMODITY_CONFIGS.gold;
-    const count = 80;
-    
-    // Seed pivots
-    const waveIndices = {
-        start: 10,
-        w1: 22,
-        w2: 30,
-        w3: 45,
-        w4: 52,
-        w5: 62,
-        wa: 68,
-        wb: 72,
-        wc: 77
-    };
-    
-    const base = config.basePrice;
-    const vol = config.vol;
-    
-    // Calculate wave size scaling
-    const w1_diff = base * vol * 6.5;
-    const w2_diff = w1_diff * 0.618;
-    const w3_diff = w1_diff * 1.618; // Wave 3 extension
-    const w4_diff = w3_diff * 0.382; // Wave 4 shallow retrace
-    const w5_diff = w1_diff * 1.05;  // Wave 5 equality
-    
-    const wa_diff = w5_diff * 0.618;
-    const wb_diff = wa_diff * 0.5;   // 50% retrace
-    const wc_diff = wa_diff * 1.618; // Wave C extension
-    
-    // Set pivot baseline prices
-    const pricesTrend = new Array(count);
-    const startPrice = base;
-    const w1Price = startPrice + w1_diff;
-    const w2Price = w1Price - w2_diff;
-    const w3Price = w2Price + w3_diff;
-    const w4Price = w3Price - w4_diff;
-    const w5Price = w4Price + w5_diff;
-    const waPrice = w5Price - wa_diff;
-    const wbPrice = waPrice + wb_diff;
-    const wcPrice = wbPrice - wc_diff;
-    
-    // Interpolate trend baseline
-    function interpolate(startIdx, endIdx, startVal, endVal) {
-        for (let i = startIdx; i <= endIdx; i++) {
-            const t = (i - startIdx) / (endIdx - startIdx);
-            pricesTrend[i] = startVal + t * (endVal - startVal);
-        }
-    }
-    
-    // Initial noise before Wave 0
-    for (let i = 0; i < waveIndices.start; i++) {
-        pricesTrend[i] = startPrice + (Math.random() - 0.5) * base * vol * 0.3;
-    }
-    
-    interpolate(waveIndices.start, waveIndices.w1, startPrice, w1Price);
-    interpolate(waveIndices.w1, waveIndices.w2, w1Price, w2Price);
-    interpolate(waveIndices.w2, waveIndices.w3, w2Price, w3Price);
-    interpolate(waveIndices.w3, waveIndices.w4, w3Price, w4Price);
-    interpolate(waveIndices.w4, waveIndices.w5, w4Price, w5Price);
-    interpolate(waveIndices.w5, waveIndices.wa, w5Price, waPrice);
-    interpolate(waveIndices.wa, waveIndices.wb, waPrice, wbPrice);
-    interpolate(waveIndices.wb, waveIndices.wc, wbPrice, wcPrice);
-    
-    // Post Wave action
-    for (let i = waveIndices.wc + 1; i < count; i++) {
-        pricesTrend[i] = wcPrice + (Math.random() - 0.5) * base * vol * 0.4;
-    }
-    
-    // Generate Candles with Stochastic walk and Volume
-    const prices = [];
-    const labels = generateTimeLabels(timeframe, count);
-    
-    for (let i = 0; i < count; i++) {
-        // Cyclic sub-waves
-        const cycle = Math.sin(i * 1.8) * base * vol * 0.25;
-        
-        // GBM style noise
-        const noise = (Math.random() - 0.5) * base * vol * 0.4;
-        
-        const close = pricesTrend[i] + cycle + noise;
-        const prevClose = i > 0 ? prices[i - 1].c : close - (Math.random() - 0.5) * base * vol * 0.1;
-        const open = prevClose;
-        
-        const high = Math.max(open, close) + Math.random() * base * vol * 0.35;
-        const low = Math.min(open, close) - Math.random() * base * vol * 0.35;
-        
-        // Volume dynamics
-        let volMultiplier = 1.0;
-        if (i >= waveIndices.w2 && i <= waveIndices.w3) volMultiplier = 2.2; // Wave 3 breakout
-        else if (i >= waveIndices.w3 && i <= waveIndices.w4) volMultiplier = 0.7; // Wave 4 consolidates
-        else if (i >= waveIndices.wb && i <= waveIndices.wc) volMultiplier = 1.8; // Wave C panic sell
-        
-        const volume = Math.floor((1000 + Math.random() * 2000) * volMultiplier);
-        
-        prices.push({
-            o: parseFloat(open.toFixed(2)),
-            h: parseFloat(high.toFixed(2)),
-            l: parseFloat(low.toFixed(2)),
-            c: parseFloat(close.toFixed(2)),
-            v: volume,
-            time: labels[i]
-        });
-    }
-    
-    // Perfect wave points matching simulated pivots
-    const wavePoints = [
-        { label: "Start", index: waveIndices.start, price: prices[waveIndices.start].l, type: "trough" },
-        { label: "1", index: waveIndices.w1, price: prices[waveIndices.w1].h, type: "peak" },
-        { label: "2", index: waveIndices.w2, price: prices[waveIndices.w2].l, type: "trough" },
-        { label: "3", index: waveIndices.w3, price: prices[waveIndices.w3].h, type: "peak" },
-        { label: "4", index: waveIndices.w4, price: prices[waveIndices.w4].l, type: "trough" },
-        { label: "5", index: waveIndices.w5, price: prices[waveIndices.w5].h, type: "peak" },
-        { label: "A", index: waveIndices.wa, price: prices[waveIndices.wa].l, type: "trough" },
-        { label: "B", index: waveIndices.wb, price: prices[waveIndices.wb].h, type: "peak" },
-        { label: "C", index: waveIndices.wc, price: prices[waveIndices.wc].l, type: "trough" }
-    ];
-    
-    // Auto-calculate Fibonacci on perfect wave 1 (Start to 1)
-    const fibonacci = calculateFibLevels(wavePoints[0].price, wavePoints[1].price);
-    
+    const cleanCandles = (candles || []).map(c => ({
+        ts: c.ts,
+        time: c.time,
+        date: c.date || c.time,
+        o: Number(c.o),
+        h: Number(c.h),
+        l: Number(c.l),
+        c: Number(c.c),
+        v: Number(c.v || 0)
+    }));
+
+    const labels = cleanCandles.map(c => c.time);
+    const wavePoints = detectElliottWaves(cleanCandles);
+
+    const startPt = wavePoints.find(p => p.label === "Start");
+    const w1Pt = wavePoints.find(p => p.label === "1");
+    const fibonacci = (startPt && w1Pt)
+        ? calculateFibLevels(startPt.price, w1Pt.price)
+        : null;
+
     return {
-        commodityName: config.name,
-        prefix: config.prefix,
+        commodityName: meta.commodityName || config.name,
+        symbol: meta.symbol || config.symbol,
+        prefix: meta.prefix || config.prefix,
+        unit: meta.unit || config.unit,
+        source: meta.source || "Yahoo Finance",
+        updatedAt: meta.updatedAt || null,
+        timeframe,
         labels,
-        prices,
+        prices: cleanCandles,
         wavePoints,
         fibonacci
     };
 }
 
 /**
- * Calculates Fibonacci levels.
+ * ZigZag Pivot Point Detector:
+ * Identifies alternating swing peaks (candle highs) and troughs (candle lows)
+ * using a percentage reversal threshold.
+ */
+export function detectPivots(prices, deviationPct = 2.0) {
+    if (!prices || prices.length < 5) return [];
+
+    const pivots = [];
+    let trend = 0; // 1 = seeking peak, -1 = seeking trough
+    let extremeIdx = 0;
+    let extremeHigh = prices[0].h;
+    let extremeLow = prices[0].l;
+    let highIdx = 0;
+    let lowIdx = 0;
+
+    // Determine initial swing direction
+    for (let i = 1; i < prices.length; i++) {
+        if (prices[i].h > extremeHigh) {
+            extremeHigh = prices[i].h;
+            highIdx = i;
+        }
+        if (prices[i].l < extremeLow) {
+            extremeLow = prices[i].l;
+            lowIdx = i;
+        }
+
+        const risePct = ((prices[i].h - extremeLow) / extremeLow) * 100;
+        const dropPct = ((extremeHigh - prices[i].l) / extremeHigh) * 100;
+
+        if (risePct >= deviationPct && risePct >= dropPct) {
+            pivots.push({ index: lowIdx, price: extremeLow, type: "trough" });
+            trend = 1;
+            extremeHigh = prices[i].h;
+            extremeIdx = i;
+            break;
+        } else if (dropPct >= deviationPct) {
+            pivots.push({ index: highIdx, price: extremeHigh, type: "peak" });
+            trend = -1;
+            extremeLow = prices[i].l;
+            extremeIdx = i;
+            break;
+        }
+    }
+
+    if (trend === 0) return [];
+
+    const startScan = extremeIdx + 1;
+    for (let i = startScan; i < prices.length; i++) {
+        const { h, l } = prices[i];
+        if (trend === 1) {
+            if (h >= extremeHigh) {
+                extremeHigh = h;
+                extremeIdx = i;
+            }
+            const dropPct = ((extremeHigh - l) / extremeHigh) * 100;
+            if (dropPct >= deviationPct && extremeIdx > pivots[pivots.length - 1].index) {
+                pivots.push({ index: extremeIdx, price: extremeHigh, type: "peak" });
+                trend = -1;
+                extremeLow = l;
+                extremeIdx = i;
+            }
+        } else {
+            if (l <= extremeLow) {
+                extremeLow = l;
+                extremeIdx = i;
+            }
+            const risePct = ((h - extremeLow) / extremeLow) * 100;
+            if (risePct >= deviationPct && extremeIdx > pivots[pivots.length - 1].index) {
+                pivots.push({ index: extremeIdx, price: extremeLow, type: "trough" });
+                trend = 1;
+                extremeHigh = h;
+                extremeIdx = i;
+            }
+        }
+    }
+
+    // Append final active swing extreme if distinct
+    if (extremeIdx > pivots[pivots.length - 1].index) {
+        pivots.push({
+            index: extremeIdx,
+            price: trend === 1 ? extremeHigh : extremeLow,
+            type: trend === 1 ? "peak" : "trough"
+        });
+    }
+
+    return pivots;
+}
+
+/**
+ * Automated Elliott Wave Scanner for real historical OHLCV series.
+ * Sweeps adaptive ZigZag thresholds to locate the strongest valid 5-wave motive impulse
+ * (plus optional A-B-C correction if present). Falls back to major structural pivots
+ * if the market is currently choppy/corrective.
+ */
+export function detectElliottWaves(prices) {
+    if (!prices || prices.length < 10) return [];
+
+    let minL = Infinity;
+    let maxH = -Infinity;
+    for (const c of prices) {
+        if (c.l < minL) minL = c.l;
+        if (c.h > maxH) maxH = c.h;
+    }
+    const totalRangePct = minL > 0 ? ((maxH - minL) / minL) * 100 : 5;
+    const totalRangeAbs = Math.max(maxH - minL, 0.01);
+
+    // Build adaptive ZigZag deviation thresholds relative to this chart's actual volatility
+    const multipliers = [0.22, 0.18, 0.15, 0.12, 0.10, 0.08, 0.065, 0.05, 0.04, 0.03, 0.022, 0.015];
+    const thresholds = multipliers
+        .map(m => Math.max(0.15, totalRangePct * m))
+        .filter((v, idx, arr) => idx === 0 || Math.abs(v - arr[idx - 1]) > 0.02);
+
+    let bestValid = null;
+    let bestValidScore = -Infinity;
+    let bestFallbackPivots = null;
+    let bestFallbackDist = Infinity;
+
+    for (const dev of thresholds) {
+        const pivots = detectPivots(prices, dev);
+        if (pivots.length < 6) continue;
+
+        // Track a clean fallback set (~7-9 pivots) in case no strict impulse exists
+        const distFromIdeal = Math.abs(pivots.length - 8);
+        if (distFromIdeal < bestFallbackDist) {
+            bestFallbackDist = distFromIdeal;
+            bestFallbackPivots = pivots;
+        }
+
+        for (let i = 0; i <= pivots.length - 6; i++) {
+            const p0 = pivots[i];
+            const p1 = pivots[i + 1];
+            const p2 = pivots[i + 2];
+            const p3 = pivots[i + 3];
+            const p4 = pivots[i + 4];
+            const p5 = pivots[i + 5];
+
+            const isUptrend = p1.price > p0.price;
+            if (isUptrend) {
+                // Bullish impulse structure checks
+                if (!(p0.type === "trough" && p1.type === "peak" && p2.type === "trough" &&
+                      p3.type === "peak" && p4.type === "trough" && p5.type === "peak")) continue;
+                if (p2.price <= p0.price) continue; // Rule 1
+                if (p4.price <= p1.price) continue; // Rule 2
+                if (p3.price <= p1.price) continue; // Wave 3 exceeds Wave 1
+                if (p5.price <= p3.price) continue; // Standard non-truncated Wave 5
+            } else {
+                // Bearish impulse structure checks
+                if (!(p0.type === "peak" && p1.type === "trough" && p2.type === "peak" &&
+                      p3.type === "trough" && p4.type === "peak" && p5.type === "trough")) continue;
+                if (p2.price >= p0.price) continue; // Rule 1
+                if (p4.price >= p1.price) continue; // Rule 2
+                if (p3.price >= p1.price) continue; // Wave 3 exceeds Wave 1
+                if (p5.price >= p3.price) continue; // Standard non-truncated Wave 5
+            }
+
+            const w1 = Math.abs(p1.price - p0.price);
+            const w2 = Math.abs(p2.price - p1.price);
+            const w3 = Math.abs(p3.price - p2.price);
+            const w4 = Math.abs(p4.price - p3.price);
+            const w5 = Math.abs(p5.price - p4.price);
+
+            // Rule 3: Wave 3 never shortest
+            if (w3 < w1 && w3 < w5) continue;
+
+            // Score candidate: reward broad chart coverage, strong price amplitude, Fib ratios & recency
+            const spanRatio = (p5.index - p0.index) / prices.length;
+            const ampRatio = Math.abs(p5.price - p0.price) / totalRangeAbs;
+            const recencyBonus = (p5.index / prices.length) * 0.25;
+
+            const w2Retrace = w1 > 0 ? w2 / w1 : 1;
+            const w4Retrace = w3 > 0 ? w4 / w3 : 1;
+            const fibScore =
+                (w2Retrace >= 0.25 && w2Retrace <= 0.786 ? 0.25 : 0) +
+                (w4Retrace >= 0.2 && w4Retrace <= 0.55 ? 0.20 : 0) +
+                (w3 >= w1 * 1.15 ? 0.25 : 0);
+
+            const score = spanRatio * 2.2 + ampRatio * 2.0 + fibScore + recencyBonus;
+
+            if (score > bestValidScore) {
+                bestValidScore = score;
+                const sequence = [
+                    { label: "Start", index: p0.index, price: p0.price, type: p0.type },
+                    { label: "1",     index: p1.index, price: p1.price, type: p1.type },
+                    { label: "2",     index: p2.index, price: p2.price, type: p2.type },
+                    { label: "3",     index: p3.index, price: p3.price, type: p3.type },
+                    { label: "4",     index: p4.index, price: p4.price, type: p4.type },
+                    { label: "5",     index: p5.index, price: p5.price, type: p5.type }
+                ];
+
+                // Attach valid A-B-C correction if 3 subsequent pivots form a clean zigzag
+                if (i + 8 < pivots.length) {
+                    const pa = pivots[i + 6];
+                    const pb = pivots[i + 7];
+                    const pc = pivots[i + 8];
+                    const validABC = isUptrend
+                        ? (pa.price < p5.price && pb.price > pa.price && pb.price < p5.price && pc.price < pb.price)
+                        : (pa.price > p5.price && pb.price < pa.price && pb.price > p5.price && pc.price > pb.price);
+                    if (validABC) {
+                        sequence.push(
+                            { label: "A", index: pa.index, price: pa.price, type: pa.type },
+                            { label: "B", index: pb.index, price: pb.price, type: pb.type },
+                            { label: "C", index: pc.index, price: pc.price, type: pc.type }
+                        );
+                    }
+                }
+                bestValid = sequence;
+            }
+        }
+    }
+
+    if (bestValid) return bestValid;
+
+    // Fallback: label the cleanest major swing pivots so the user sees real turning points
+    if (bestFallbackPivots && bestFallbackPivots.length >= 6) {
+        const labels = ["Start", "1", "2", "3", "4", "5", "A", "B", "C"];
+        const takeCount = bestFallbackPivots.length >= 9 ? 9 : 6;
+        const startOffset = bestFallbackPivots.length - takeCount;
+        const slice = bestFallbackPivots.slice(startOffset, startOffset + takeCount);
+        return slice.map((p, idx) => ({
+            label: labels[idx],
+            index: p.index,
+            price: p.price,
+            type: p.type
+        }));
+    }
+
+    return [];
+}
+
+/**
+ * Fallback simulated generator (used only if static JSON files cannot be fetched, e.g., offline file://).
+ * Uses distinct bar counts, volatility scaling, and seeds per timeframe so charts do not look identical.
+ */
+export function generateCommodityData(commodityKey, timeframe) {
+    const config = COMMODITY_CONFIGS[commodityKey] || COMMODITY_CONFIGS.gold;
+    const tfSpecs = {
+        "15m": { count: 140, stepScale: 0.25, seedShift: 1.1 },
+        "1h":  { count: 160, stepScale: 0.55, seedShift: 2.3 },
+        "1d":  { count: 252, stepScale: 1.40, seedShift: 3.7 },
+        "1w":  { count: 260, stepScale: 3.20, seedShift: 5.1 }
+    };
+    const spec = tfSpecs[timeframe] || tfSpecs["1d"];
+    const count = spec.count;
+
+    const now = new Date();
+    const prices = [];
+    let current = config.basePrice * (1 - 0.08 * spec.stepScale);
+    const vol = config.vol * Math.sqrt(spec.stepScale);
+
+    for (let i = 0; i < count; i++) {
+        const dt = new Date(now);
+        let timeStr = "";
+        if (timeframe === "15m") {
+            dt.setMinutes(now.getMinutes() - (count - 1 - i) * 15);
+            timeStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        } else if (timeframe === "1h") {
+            dt.setHours(now.getHours() - (count - 1 - i));
+            timeStr = dt.toLocaleDateString([], { month: "short", day: "numeric" }) + " " +
+                dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        } else if (timeframe === "1d") {
+            dt.setDate(now.getDate() - Math.round((count - 1 - i) * 1.45));
+            timeStr = dt.toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" });
+        } else {
+            dt.setDate(now.getDate() - (count - 1 - i) * 7);
+            timeStr = dt.toLocaleDateString([], { month: "short", year: "2-digit" });
+        }
+
+        const wave = Math.sin(i / (count / (5 + spec.seedShift))) * vol * current * 0.45;
+        const drift = (0.0005 * spec.stepScale) * current;
+        const shock = (Math.random() - 0.49) * vol * current * 0.85;
+
+        const open = current;
+        const close = Math.max(config.basePrice * 0.2, open + drift + wave * 0.15 + shock);
+        const high = Math.max(open, close) + Math.random() * vol * current * 0.45;
+        const low = Math.min(open, close) - Math.random() * vol * current * 0.45;
+        current = close;
+
+        prices.push({
+            ts: Math.floor(dt.getTime() / 1000),
+            time: timeStr,
+            date: dt.toISOString().slice(0, 10),
+            o: parseFloat(open.toFixed(2)),
+            h: parseFloat(high.toFixed(2)),
+            l: parseFloat(low.toFixed(2)),
+            c: parseFloat(close.toFixed(2)),
+            v: Math.floor(800 + Math.random() * 2500)
+        });
+    }
+
+    return buildTimeframeData(commodityKey, timeframe, prices, {
+        source: "Simulated Fallback",
+        updatedAt: new Date().toISOString()
+    });
+}
+
+/**
+ * Calculates Fibonacci levels from Wave 1 start and end.
  */
 export function calculateFibLevels(start, end) {
     const diff = end - start;
@@ -184,15 +368,15 @@ export function calculateFibLevels(start, end) {
 }
 
 /**
- * Simulates a single tick update to the last candlestick in the chart.
+ * Simulates a single tick update to the last candlestick (when optional Simulate Ticks mode is enabled).
  */
 export function tickLastCandle(candle, config) {
-    const change = (Math.random() - 0.5) * config.basePrice * config.vol * 0.08;
+    const change = (Math.random() - 0.5) * candle.c * config.vol * 0.08;
     const newClose = parseFloat((candle.c + change).toFixed(2));
     const newHigh = parseFloat((Math.max(candle.h, newClose)).toFixed(2));
     const newLow = parseFloat((Math.min(candle.l, newClose)).toFixed(2));
-    const newVol = candle.v + Math.floor(Math.random() * 50);
-    
+    const newVol = (candle.v || 0) + Math.floor(Math.random() * 50);
+
     return {
         ...candle,
         c: newClose,
@@ -203,129 +387,45 @@ export function tickLastCandle(candle, config) {
 }
 
 /**
- * Spawns a new candle based on the last closed candle.
+ * Spawns a new simulated candle from the last candle.
  */
 export function spawnNewCandle(lastCandle, config, timeframe) {
     const open = lastCandle.c;
-    const close = open;
-    const high = open;
-    const low = open;
-    
-    // Increment timestamp labels
-    let newTimeStr = "";
-    const parseTime = (str) => {
-        // e.g. "09:30 AM" or "Jun 28"
-        if (str.includes(":")) {
-            const [hPart, mPart] = str.split(":");
-            let h = parseInt(hPart);
-            let m = parseInt(mPart.slice(0, 2));
-            const isPM = str.toUpperCase().includes("PM");
-            if (isPM && h < 12) h += 12;
-            if (!isPM && h === 12) h = 0;
-            
-            const d = new Date();
-            d.setHours(h, m, 0, 0);
-            return d;
-        } else {
-            return new Date(str + " " + new Date().getFullYear());
-        }
-    };
-    
-    const d = parseTime(lastCandle.time);
-    if (timeframe === "15m") {
-        d.setMinutes(d.getMinutes() + 15);
-        newTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    } else if (timeframe === "1h") {
-        d.setHours(d.getHours() + 1);
-        newTimeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const stepSeconds = timeframe === "15m" ? 900 : timeframe === "1h" ? 3600 : timeframe === "1d" ? 86400 : 604800;
+    const nextTs = (lastCandle.ts || Math.floor(Date.now() / 1000)) + stepSeconds;
+    const dt = new Date(nextTs * 1000);
+
+    let timeStr;
+    if (timeframe === "15m" || timeframe === "1h") {
+        timeStr = dt.toLocaleDateString([], { month: "short", day: "numeric" }) + " " +
+            dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+    } else if (timeframe === "1d") {
+        timeStr = dt.toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" });
     } else {
-        d.setDate(d.getDate() + 1);
-        // Skip weekends
-        if (d.getDay() === 0) d.setDate(d.getDate() + 1);
-        if (d.getDay() === 6) d.setDate(d.getDate() + 2);
-        newTimeStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        timeStr = dt.toLocaleDateString([], { month: "short", year: "2-digit" });
     }
-    
+
     return {
+        ts: nextTs,
+        time: timeStr,
+        date: dt.toISOString().slice(0, 10),
         o: open,
-        h: high,
-        l: low,
-        c: close,
-        v: Math.floor(500 + Math.random() * 1000),
-        time: newTimeStr
+        h: open,
+        l: open,
+        c: open,
+        v: Math.floor(500 + Math.random() * 1000)
     };
 }
 
 /**
- * ZigZag Pivot Point Detector:
- * Identifies local peaks and troughs in high/low data using a threshold deviation.
- */
-export function detectPivots(prices, deviationPct = 1.0) {
-    const pivots = [];
-    if (prices.length < 5) return pivots;
-
-    let isSearchingPeak = true;
-    let extremeVal = prices[0].l;
-    let extremeIdx = 0;
-
-    // First scan to determine trend
-    pivots.push({ index: 0, price: prices[0].c, type: "trough" });
-
-    for (let i = 1; i < prices.length; i++) {
-        const high = prices[i].h;
-        const low = prices[i].l;
-
-        if (isSearchingPeak) {
-            if (high > extremeVal) {
-                extremeVal = high;
-                extremeIdx = i;
-            }
-            // Check if reversal threshold is met
-            const dropPct = ((extremeVal - low) / extremeVal) * 100;
-            if (dropPct >= deviationPct && extremeIdx !== pivots[pivots.length - 1].index) {
-                pivots.push({ index: extremeIdx, price: extremeVal, type: "peak" });
-                isSearchingPeak = false;
-                extremeVal = low;
-                extremeIdx = i;
-            }
-        } else {
-            if (low < extremeVal) {
-                extremeVal = low;
-                extremeIdx = i;
-            }
-            // Check if reversal threshold is met
-            const risePct = ((high - extremeVal) / extremeVal) * 100;
-            if (risePct >= deviationPct && extremeIdx !== pivots[pivots.length - 1].index) {
-                pivots.push({ index: extremeIdx, price: extremeVal, type: "trough" });
-                isSearchingPeak = true;
-                extremeVal = high;
-                extremeIdx = i;
-            }
-        }
-    }
-
-    // Always append the last candle to close the loop
-    const lastIdx = prices.length - 1;
-    const lastType = isSearchingPeak ? "peak" : "trough";
-    pivots.push({
-        index: lastIdx,
-        price: lastType === "peak" ? prices[lastIdx].h : prices[lastIdx].l,
-        type: lastType
-    });
-
-    return pivots;
-}
-
-/**
- * Validates a user's placed Elliott Wave coordinates against the three core rules
+ * Validates placed Elliott Wave coordinates against the three core rules
  * of Impulse waves (Start to 5) and Corrective waves (A to C).
  */
 export function validateElliottWaves(manualPoints) {
     const errors = [];
-    
-    // Ensure we have wave points
+
     const pts = {};
-    manualPoints.forEach(p => {
+    (manualPoints || []).forEach(p => {
         pts[p.label] = p;
     });
 
@@ -376,13 +476,12 @@ export function validateElliottWaves(manualPoints) {
     }
 
     const isUptrend = pts["1"].price > pts["Start"].price;
-    
-    // Core Rules Checks
-    // --- Rule 1: Wave 2 never retraces more than 100% of Wave 1
+
+    // Rule 1: Wave 2 never retraces more than 100% of Wave 1
     const w1_start = pts["Start"].price;
     const w2_end = pts["2"].price;
     let rule1Passed = true;
-    
+
     if (isUptrend) {
         if (w2_end <= w1_start) rule1Passed = false;
     } else {
@@ -393,7 +492,7 @@ export function validateElliottWaves(manualPoints) {
         rule: "Rule 1",
         passed: rule1Passed,
         title: "Wave 2 Retracement Limit",
-        desc: rule1Passed 
+        desc: rule1Passed
             ? "Passed: Wave 2 does not exceed the start of Wave 1."
             : "Violated: Wave 2 retraced more than 100% of Wave 1.",
         metrics: {
@@ -402,7 +501,7 @@ export function validateElliottWaves(manualPoints) {
         }
     });
 
-    // --- Rule 2: Wave 4 never enters Wave 1 territory (Overlap)
+    // Rule 2: Wave 4 never enters Wave 1 territory (Overlap)
     const w1_end = pts["1"].price;
     const w4_end = pts["4"].price;
     let rule2Passed = true;
@@ -418,7 +517,7 @@ export function validateElliottWaves(manualPoints) {
         passed: rule2Passed,
         title: "Wave 4 & Wave 1 Overlap Rule",
         desc: rule2Passed
-            ? "Passed: Wave 4 bottom remains clear of Wave 1 peak."
+            ? "Passed: Wave 4 remains clear of Wave 1 price territory."
             : "Violated: Wave 4 overlaps with the price level of Wave 1.",
         metrics: {
             overlapZoneStart: w1_end,
@@ -426,11 +525,11 @@ export function validateElliottWaves(manualPoints) {
         }
     });
 
-    // --- Rule 3: Wave 3 is never the shortest wave
+    // Rule 3: Wave 3 is never the shortest wave
     const w1_len = Math.abs(pts["1"].price - pts["Start"].price);
     const w3_len = Math.abs(pts["3"].price - pts["2"].price);
     const w5_len = Math.abs(pts["5"].price - pts["4"].price);
-    
+
     let rule3Passed = true;
     if (w3_len < w1_len && w3_len < w5_len) {
         rule3Passed = false;
@@ -448,7 +547,7 @@ export function validateElliottWaves(manualPoints) {
         }
     });
 
-    // --- Corrective Wave Checks (A-B-C)
+    // Corrective Wave Checks (A-B-C)
     let correctivePassed = true;
     if (isPlacingCorrection) {
         const w5_end = pts["5"].price;
@@ -461,17 +560,15 @@ export function validateElliottWaves(manualPoints) {
         let cPassed = true;
 
         if (isUptrend) {
-            // Uptrend Correction should move DOWN overall
-            if (wa_end >= w5_end) aPassed = false; // A must go down
-            if (wb_end <= wa_end) bPassed = false; // B must go up relative to A
-            if (wb_end >= w5_end) bPassed = false; // B must not exceed Wave 5 peak (for standard zigzag)
-            if (wc_end >= wb_end) cPassed = false; // C must go down
+            if (wa_end >= w5_end) aPassed = false;
+            if (wb_end <= wa_end) bPassed = false;
+            if (wb_end >= w5_end) bPassed = false;
+            if (wc_end >= wb_end) cPassed = false;
         } else {
-            // Downtrend Correction should move UP overall
-            if (wa_end <= w5_end) aPassed = false; // A must go up
-            if (wb_end >= wa_end) bPassed = false; // B must go down relative to A
-            if (wb_end <= w5_end) bPassed = false; // B must not exceed Wave 5 low (for standard zigzag)
-            if (wc_end <= wb_end) cPassed = false; // C must go up
+            if (wa_end <= w5_end) aPassed = false;
+            if (wb_end >= wa_end) bPassed = false;
+            if (wb_end <= w5_end) bPassed = false;
+            if (wc_end <= wb_end) cPassed = false;
         }
 
         correctivePassed = aPassed && bPassed && cPassed;
@@ -482,7 +579,7 @@ export function validateElliottWaves(manualPoints) {
             title: "A-B-C Corrective Sequence",
             desc: correctivePassed
                 ? "Passed: Corrective structure conforms to Zigzag guidelines."
-                : `Violated: Corrective waves do not trace a valid counter-trend path (A:${aPassed?"OK":"FAIL"}, B:${bPassed?"OK":"FAIL"}, C:${cPassed?"OK":"FAIL"}).`
+                : `Violated: Corrective waves do not trace a valid counter-trend path (A:${aPassed ? "OK" : "FAIL"}, B:${bPassed ? "OK" : "FAIL"}, C:${cPassed ? "OK" : "FAIL"}).`
         });
     }
 
@@ -493,7 +590,7 @@ export function validateElliottWaves(manualPoints) {
         status: isValid ? "valid" : "invalid",
         message: isValid
             ? "Conforms perfectly to all active Elliott Wave Rules!"
-            : "Rule Violation: The drawn waves violate strict Elliott Wave principles.",
+            : "Rule Violation: The wave count violates strict Elliott Wave principles.",
         errors
     };
 }

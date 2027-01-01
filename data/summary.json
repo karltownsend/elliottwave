@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-31T19:20:07Z",
+  "updatedAt": "2027-01-01T01:22:29Z",
   "source": "Yahoo Finance",
   "commodities": {
     "corn": {
@@ -11,13 +11,13 @@
       "prefix": "\u00a2",
       "unit": "USX/bu",
       "decimals": 2,
-      "price": 442.25,
+      "price": 441.75,
       "prevClose": 445.75,
-      "change": -3.5,
-      "changePct": -0.79,
+      "change": -4.0,
+      "changePct": -0.9,
       "high": 446.25,
-      "lastTime": "19:04:53",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "19:19:59",
+      "asOf": "2026-12-31 19:19 UTC"
     },
     "wheat": {
       "key": "wheat",
@@ -33,8 +33,8 @@
       "change": -0.5,
       "changePct": -0.09,
       "high": 552.5,
-      "lastTime": "19:04:50",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "19:19:59",
+      "asOf": "2026-12-31 19:19 UTC"
     },
     "soybeans": {
       "key": "soybeans",
@@ -45,13 +45,13 @@
       "prefix": "\u00a2",
       "unit": "USX/bu",
       "decimals": 2,
-      "price": 1270.25,
+      "price": 1268.75,
       "prevClose": 1265.75,
-      "change": 4.5,
-      "changePct": 0.36,
+      "change": 3.0,
+      "changePct": 0.24,
       "high": 1271.0,
-      "lastTime": "19:04:53",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "19:19:57",
+      "asOf": "2026-12-31 19:19 UTC"
     },
     "soybean_oil": {
       "key": "soybean_oil",
@@ -67,8 +67,8 @@
       "change": 1.15,
       "changePct": 1.97,
       "high": 59.58,
-      "lastTime": "19:04:55",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "19:19:55",
+      "asOf": "2026-12-31 19:19 UTC"
     },
     "soybean_meal": {
       "key": "soybean_meal",
@@ -79,13 +79,13 @@
       "prefix": "$",
       "unit": "USD/ton",
       "decimals": 1,
-      "price": 343.0,
+      "price": 342.2,
       "prevClose": 337.1,
-      "change": 5.9,
-      "changePct": 1.75,
-      "high": 343.0,
-      "lastTime": "19:04:54",
-      "asOf": "2026-12-31 19:04 UTC"
+      "change": 5.1,
+      "changePct": 1.51,
+      "high": 342.8,
+      "lastTime": "19:19:59",
+      "asOf": "2026-12-31 19:19 UTC"
     },
     "kc_wheat": {
       "key": "kc_wheat",
@@ -96,13 +96,13 @@
       "prefix": "\u00a2",
       "unit": "USX/bu",
       "decimals": 2,
-      "price": 587.25,
+      "price": 589.0,
       "prevClose": 587.5,
-      "change": -0.25,
-      "changePct": -0.04,
+      "change": 1.5,
+      "changePct": 0.26,
       "high": 591.0,
-      "lastTime": "19:04:58",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "19:19:57",
+      "asOf": "2026-12-31 19:19 UTC"
     },
     "rough_rice": {
       "key": "rough_rice",
@@ -113,13 +113,13 @@
       "prefix": "$",
       "unit": "USD/cwt",
       "decimals": 3,
-      "price": 20.02,
+      "price": 20.0,
       "prevClose": 19.615,
-      "change": 0.405,
-      "changePct": 2.06,
-      "high": 20.02,
-      "lastTime": "19:01:31",
-      "asOf": "2026-12-31 19:01 UTC"
+      "change": 0.385,
+      "changePct": 1.96,
+      "high": 20.0,
+      "lastTime": "19:17:14",
+      "asOf": "2026-12-31 19:17 UTC"
     },
     "cocoa": {
       "key": "cocoa",
@@ -165,10 +165,10 @@
       "unit": "USX/lb",
       "decimals": 2,
       "price": 84.21,
-      "prevClose": 83.03,
-      "change": 1.18,
-      "changePct": 1.42,
-      "high": 84.62,
+      "prevClose": 84.51,
+      "change": -0.3,
+      "changePct": -0.35,
+      "high": 84.74,
       "lastTime": "16:30:00",
       "asOf": "2026-12-31 16:30 UTC"
     },
@@ -215,13 +215,13 @@
       "prefix": "",
       "unit": "pts",
       "decimals": 2,
-      "price": 7295.5,
+      "price": 7306.0,
       "prevClose": 7455.0,
-      "change": -159.5,
-      "changePct": -2.14,
+      "change": -149.0,
+      "changePct": -2.0,
       "high": 7472.0,
-      "lastTime": "19:04:59",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "21:59:58",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "nasdaq": {
       "key": "nasdaq",
@@ -232,13 +232,13 @@
       "prefix": "",
       "unit": "pts",
       "decimals": 2,
-      "price": 27384.25,
+      "price": 27471.0,
       "prevClose": 28020.75,
-      "change": -636.5,
-      "changePct": -2.27,
+      "change": -549.75,
+      "changePct": -1.96,
       "high": 28196.0,
-      "lastTime": "19:04:59",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "21:59:57",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "dow": {
       "key": "dow",
@@ -249,13 +249,13 @@
       "prefix": "",
       "unit": "pts",
       "decimals": 0,
-      "price": 49699.0,
+      "price": 49730.0,
       "prevClose": 50812.0,
-      "change": -1113.0,
-      "changePct": -2.19,
+      "change": -1082.0,
+      "changePct": -2.13,
       "high": 50883.0,
-      "lastTime": "19:04:55",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "21:59:58",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "russell": {
       "key": "russell",
@@ -266,13 +266,13 @@
       "prefix": "",
       "unit": "pts",
       "decimals": 1,
-      "price": 2626.6,
+      "price": 2629.3,
       "prevClose": 2704.9,
-      "change": -78.3,
-      "changePct": -2.89,
+      "change": -75.6,
+      "changePct": -2.79,
       "high": 2712.1,
-      "lastTime": "19:04:59",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "21:59:59",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "dxy": {
       "key": "dxy",
@@ -283,13 +283,13 @@
       "prefix": "",
       "unit": "idx",
       "decimals": 2,
-      "price": 107.43,
+      "price": 107.45,
       "prevClose": 107.0,
-      "change": 0.43,
-      "changePct": 0.4,
-      "high": 107.47,
-      "lastTime": "19:10:52",
-      "asOf": "2026-12-31 19:10 UTC"
+      "change": 0.45,
+      "changePct": 0.42,
+      "high": 107.51,
+      "lastTime": "23:00:03",
+      "asOf": "2026-12-31 23:00 UTC"
     },
     "lean_hogs": {
       "key": "lean_hogs",
@@ -351,13 +351,13 @@
       "prefix": "$",
       "unit": "USD/oz",
       "decimals": 2,
-      "price": 3590.3,
+      "price": 3588.9,
       "prevClose": 3564.2,
-      "change": 26.1,
-      "changePct": 0.73,
-      "high": 3590.3,
-      "lastTime": "19:04:54",
-      "asOf": "2026-12-31 19:04 UTC"
+      "change": 24.7,
+      "changePct": 0.69,
+      "high": 3588.9,
+      "lastTime": "21:59:55",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "silver": {
       "key": "silver",
@@ -368,13 +368,13 @@
       "prefix": "$",
       "unit": "USD/oz",
       "decimals": 2,
-      "price": 42.65,
+      "price": 42.54,
       "prevClose": 41.13,
-      "change": 1.52,
-      "changePct": 3.7,
-      "high": 42.65,
-      "lastTime": "19:04:15",
-      "asOf": "2026-12-31 19:04 UTC"
+      "change": 1.41,
+      "changePct": 3.43,
+      "high": 42.54,
+      "lastTime": "21:59:58",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "copper": {
       "key": "copper",
@@ -385,13 +385,13 @@
       "prefix": "$",
       "unit": "USD/lb",
       "decimals": 3,
-      "price": 6.036,
+      "price": 6.026,
       "prevClose": 5.378,
-      "change": 0.658,
-      "changePct": 12.24,
-      "high": 6.036,
-      "lastTime": "19:04:50",
-      "asOf": "2026-12-31 19:04 UTC"
+      "change": 0.648,
+      "changePct": 12.05,
+      "high": 6.026,
+      "lastTime": "21:59:59",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "crude": {
       "key": "crude",
@@ -402,13 +402,13 @@
       "prefix": "$",
       "unit": "USD/bbl",
       "decimals": 2,
-      "price": 80.98,
+      "price": 80.64,
       "prevClose": 78.93,
-      "change": 2.05,
-      "changePct": 2.6,
-      "high": 80.98,
-      "lastTime": "19:04:56",
-      "asOf": "2026-12-31 19:04 UTC"
+      "change": 1.71,
+      "changePct": 2.17,
+      "high": 80.64,
+      "lastTime": "21:59:58",
+      "asOf": "2026-12-31 21:59 UTC"
     },
     "natgas": {
       "key": "natgas",
@@ -419,13 +419,13 @@
       "prefix": "$",
       "unit": "USD/MMBtu",
       "decimals": 3,
-      "price": 2.685,
+      "price": 2.697,
       "prevClose": 3.08,
-      "change": -0.395,
-      "changePct": -12.82,
+      "change": -0.383,
+      "changePct": -12.44,
       "high": 2.808,
-      "lastTime": "19:04:59",
-      "asOf": "2026-12-31 19:04 UTC"
+      "lastTime": "21:59:39",
+      "asOf": "2026-12-31 21:59 UTC"
     }
   }
 }
